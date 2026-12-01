@@ -3476,6 +3476,10 @@ select option, select optgroup { background-color: #fff; color: #1d1d1f; }
 .set-thm .thm-scroll { overflow: visible; margin: 0; padding: 0; }
 .set-thm .thm-preview { max-width: 420px; }
 .set-thm .thm-inline-foot { display: flex; gap: 10px; align-items: center; }
+/* Dock 에 보일 앱 (2026-12-01, dock-apps.js): 앱 그림 · 이름 + 스위치 한 줄 — 폰에서도 한 줄 */
+.set-apps .set-row { grid-template-columns: minmax(0, 1fr) auto; padding-block: 8px; }
+.set-apps .set-row label { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+.set-apps .app-ic { width: 28px; height: 28px; border-radius: 7px; flex: none; }
 @media (max-width: 860px) {
   .set { grid-template-columns: 1fr; }
   .set-nav { grid-auto-flow: column; justify-content: start; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px; }
@@ -3567,18 +3571,19 @@ select option, select optgroup { background-color: #fff; color: #1d1d1f; }
 .dm-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border-radius: 12px; }
 .dm-row:hover { background: var(--hover); }
 .dm-app { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 2px; border-radius: 10px; color: inherit; text-decoration: none; }
-.dm-app:focus-visible, .dm-req:focus-visible, .dm-ask:focus-visible { outline: var(--focus-w, 2px) solid var(--focus-c, var(--ink)); outline-offset: 2px; } /* 공통 초점 고리 (readability 규칙) */
+.dm-app:focus-visible, .dm-req:focus-visible, .dm-back:focus-visible, .dm-ask:focus-visible { outline: var(--focus-w, 2px) solid var(--focus-c, var(--ink)); outline-offset: 2px; } /* 공통 초점 고리 (readability 규칙) */
 .dm-app .app-ic { width: 36px; height: 36px; border-radius: 9.5px; flex: none; opacity: .55; filter: grayscale(1); }
 .dm-app .app-ic img { width: 100%; height: 100%; }
 .dm-txt { min-width: 0; display: grid; gap: 1px; }
 .dm-txt b { font-size: var(--fs-base); font-weight: 600; }
 .dm-txt small { display: flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dm-lock { display: inline-grid; flex: none; color: var(--ink-3); }
-.dm-req { flex: none; min-height: 32px; }
+.dm-req, .dm-back { flex: none; min-height: 32px; }
+.dm-off .dm-app .app-ic { opacity: 1; filter: none; } /* Dock 에서 뺀 앱 (dock-apps.js, 2026-12-01): 열리는 앱이라 원래 색 · 잠긴 앱만 흐리게 */
 .dm-state { flex: none; font-size: var(--fs-xs); color: var(--ink-2); padding: 4px 9px; border-radius: 999px; background: rgba(232, 160, 40, .15); }
 .dm-ask { justify-self: start; margin: 2px 6px 0; padding: 4px 0; font-size: var(--fs-sm); color: var(--ink-2); text-decoration: none; }
 .dm-ask:hover { color: var(--ink); text-decoration: underline; }
-@media (max-width: 860px) { .dock-more-pop { left: 16px; right: 16px; width: auto; } .dm-req { min-height: 40px; } }
+@media (max-width: 860px) { .dock-more-pop { left: 16px; right: 16px; width: auto; } .dm-req, .dm-back { min-height: 40px; } }
 @media (prefers-reduced-motion: no-preference) { .dock-more-pop { animation: dm-in .16s var(--ease, ease-out); } @keyframes dm-in { from { opacity: 0; transform: translateY(4px); } } }
 
 /* ---------- Dock 의 두 집 — Plan · Obsidian 탭 줄 (home-tabs.js, 2026-11-17) ----------

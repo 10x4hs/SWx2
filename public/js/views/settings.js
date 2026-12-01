@@ -1,6 +1,6 @@
 // Settings — #/settings/<분류> (내 메뉴 '설정'). 내 설정이 모두 여기 한 곳에 있어요 — 맥 시스템 설정처럼 왼쪽 분류 · 오른쪽 항목.
 //   계정    프로필(창) · 비밀번호 · 상태 · 하루 계획표 공개 · 로그아웃 — 내 메뉴의 빠른 칸과 같은 값 (users.status · plans_open)
-//   화면    화면 꾸미기(theme-panel.js 와 같은 칸, 계정) + Dock(자동 숨김 · 확대 — 이 기기에만, dock-hide.js)
+//   화면    화면 꾸미기(theme-panel.js 와 같은 칸, 계정) + Dock 에 보일 앱(계정, dock-apps.js) + Dock(자동 숨김 · 확대 — 이 기기에만, dock-hide.js)
 //   AI      모델(users.ai_model) · 웹 먼저 찾기(prefs ai_web) — 앱 안의 고르기 칸(ai-pick.js)과 같은 값
 //   공부    MBA · SW 하루 시간 · 영어 읽기 속도 · 집중 '직접' 분(prefs.js, 계정) · CIM 시험일(/apps/cim/state) · 뉴스 하루 기사 수(/news/prefs)
 //   알림    이 기기 푸시 켜기 · 끄기 · 테스트 (구독은 기기마다 따로예요)
@@ -20,6 +20,8 @@ import { getPref, setPref } from "../prefs.js";
 import { statusPicker, statusText, nextStatus } from "../status.js";
 import { unhidePage } from "../hidden-pages.js";
 import { isOpen } from "../features.js";
+import { offableApps } from "../dock.js";
+import { isOffDock, setOffDock } from "../dock-apps.js";
 import * as mba from "../mba/data.js";
 import * as dev from "../dev/data.js";
 
@@ -55,11 +57,21 @@ export function mount(root, ctx, r) {
       </section>
       <section class="set-group">${link("logout", "로그아웃", "", "danger")}</section>`;
   };
+  // Dock 에 보일 앱: 앱마다 스위치 하나 (켜짐 = Dock 에 보여요). 끄면 '더보기' 타일 뒤로 — 폰 Dock 에도 같아서 폰에서도 보여요
+  const appIc = (n) => n.img ? `<span class="app-ic ic-img"><img src="${n.img}" alt="" decoding="async"></span>` : "";
+  const appsHTML = () => {
+    const apps = offableApps();
+    return `<h2 class="set-h2">Dock</h2><p class="set-sub">보일 앱은 계정에 저장돼요. 끈 앱은 Dock 끝 '더보기'에 모여요. Home · Plan 은 늘 있어요.</p>
+      <section class="set-group set-apps" id="s-apps"><h2>Dock 에 보일 앱</h2>
+        ${apps.map((n) => row(`${appIc(n)}<span>${esc(n.label)}</span>`, "", sw("s-app-" + n.key, !isOffDock(n.key)), "s-app-" + n.key)).join("")}
+      </section>`;
+  };
   const screenHTML = () => {
     const p = dockPrefs();
     return `<h1>화면</h1><p class="set-sub">화면 꾸미기는 계정에 저장돼서 다른 기기도 같아요.</p>
       <section class="set-group set-thm" id="s-theme"></section>
-      <div class="set-dock"><h2 class="set-h2">Dock</h2><p class="set-sub">Dock 은 기기마다 화면 크기가 달라서 <b>이 기기에만</b> 저장돼요. 바꾸면 왼쪽 Dock 에 바로 보여요.</p>
+      ${appsHTML()}
+      <div class="set-dock"><p class="set-sub">자동 숨김 · 확대는 기기마다 화면 크기가 달라서 <b>이 기기에만</b> 저장돼요. 바꾸면 왼쪽 Dock 에 바로 보여요.</p>
       <section class="set-group"><h2>자동 숨김</h2>
         ${row("Dock 자동 숨기기", `평소엔 숨고, 화면 왼쪽 끝에 마우스를 대면 나와요 · ${isMac ? "⌥⌘D" : "Ctrl+Alt+D"}`, sw("s-hide", isAutoHide()), "s-hide")}
       </section>
@@ -242,6 +254,7 @@ export function mount(root, ctx, r) {
     const id = e.target.id;
     if (id === "s-hide") setAutoHide(e.target.checked);
     else if (id === "s-mag") setDockPrefs({ mag: e.target.checked });
+    else if (id.startsWith("s-app-")) setOffDock(id.slice(6), !e.target.checked); // → Dock 바로 다시 그려요 (dock.js 가 trio:prefs 를 들어요)
     else if (id === "s-ai-web") setAiPrefs({ web: e.target.checked });
     else if (id === "s-push") togglePush(e.target.checked);
     else if (id === "s-news-n") setNews(Math.round(+e.target.value));
@@ -251,7 +264,10 @@ export function mount(root, ctx, r) {
   // 다른 곳(내 메뉴 · 앱 안 · 다른 기기)에서 바뀌면 지금 분류를 다시 그려요 (입력 중인 칸이 있으면 그대로)
   const typing = () => pane.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== "checkbox";
   const onMe = () => { if (["account", "hidden"].includes(tab)) draw(); };
-  const onPrefs = () => { if (!mine && ["ai", "study"].includes(tab) && !typing()) draw(); };
+  const onPrefs = (e) => {
+    if (tab === "screen" && e.detail?.keys?.includes("dock_hidden")) pane.querySelectorAll("[id^='s-app-']").forEach((i) => { i.checked = !isOffDock(i.id.slice(6)); }); // 더보기 · 다른 기기에서 바꿔도 스위치가 따라가요
+    if (!mine && ["ai", "study"].includes(tab) && !typing()) draw();
+  };
   window.addEventListener("trio:me", onMe); window.addEventListener("trio:prefs", onPrefs);
   draw();
   return () => { alive = false; unpane?.(); window.removeEventListener("trio:me", onMe); window.removeEventListener("trio:prefs", onPrefs); };
