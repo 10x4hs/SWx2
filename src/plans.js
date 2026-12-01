@@ -3,7 +3,6 @@ import { fail, json, body, now, uid, str, dayParam, yearParam } from "./http.js"
 import { PEERS } from "./teams.js";
 import { focusKick } from "./hub.js";
 import { registerBoard, boardFields, syncDone, outPlan } from "./board.js";
-import { STUDY_APPS } from "./lib/study.js";
 
 const PERIOD_RE = {
   year: /^Y:\d{4}$/,
@@ -23,13 +22,6 @@ const groupId = (v) => (v === null || v === "" ? null : typeof v === "string" &&
 // 되돌리기용 확인: expect 의 값과 지금 값이 다르면 그 사이 다른 곳에서 바뀐 것 → 덮어쓰지 않아요 (409)
 const same = (k, a, b) => (k === "done" || k === "missed" ? !!a === !!b : (a ?? null) === (b ?? null) || String(a ?? "") === String(b ?? ""));
 const tone = (v) => (v === null ? null : TONES.includes(v) ? v : fail(400, "고를 수 없는 색이에요."));
-// 오늘 공부 블록: ref = '<앱>:<그날>' — 그날 계획에만 붙어요 (영어 · MBA · Code Flow)
-const studyRef = (v, period) => {
-  if (v === undefined || v === null || v === "") return null;
-  const m = typeof v === "string" && /^([a-z]+):(\d{4}-\d{2}-\d{2})$/.exec(v);
-  if (!m || !STUDY_APPS.includes(m[1]) || "D:" + m[2] !== period) fail(400, "공부 연결(ref)이 올바르지 않아요.");
-  return v;
-};
 
 // ---------- plans (everyone reads, owner writes) ----------
 function checkPeriod(scope, period) {
@@ -95,10 +87,8 @@ export function registerPlans(on) {
     if (b.scope === "day") checkSlot(b, p);
     boardFields(b, p); // 보드: 칸 · 프로젝트 · 마감일 · 작은 할 일 · 메모 · 순서 (없으면 예전 그대로)
     if (p.status === "done") { p.done = 1; p.done_at = now(); }
-    p.ref = b.scope === "day" ? studyRef(b.ref, p.period) : null; p.moved = 0;
-    if (p.ref && (await env.DB.prepare("SELECT 1 FROM plans WHERE user_id = ? AND ref = ?").bind(user.id, p.ref).first())) fail(409, "오늘 공부는 이미 시간표에 있어요.");
-    await env.DB.prepare("INSERT INTO plans (id, user_id, scope, period, text, done, done_at, start, mins, color, priority, sort, created_at, updated_at, status, project, due, subtasks, note, group_id, ref, moved) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(p.id, p.user_id, p.scope, p.period, p.text, p.done, p.done_at, p.start, p.mins, p.color, p.priority, p.sort, p.created_at, p.updated_at, p.status, p.project, p.due, p.subtasks, p.note, p.group_id, p.ref, p.moved).run();
+    await env.DB.prepare("INSERT INTO plans (id, user_id, scope, period, text, done, done_at, start, mins, color, priority, sort, created_at, updated_at, status, project, due, subtasks, note, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(p.id, p.user_id, p.scope, p.period, p.text, p.done, p.done_at, p.start, p.mins, p.color, p.priority, p.sort, p.created_at, p.updated_at, p.status, p.project, p.due, p.subtasks, p.note, p.group_id).run();
     return json({ plan: outPlan(p) }, 201);
   });
 
@@ -112,10 +102,6 @@ export function registerPlans(on) {
     // 못함(빨간 표시) — 켜면 끝냄은 꺼져요
     if (b.missed !== undefined) { next.missed = b.missed ? 1 : 0; if (b.missed) { next.done = 0; next.done_at = null; } }
     if (b.period !== undefined) { checkPeriod(p.scope, b.period); if (b.period !== p.period && b.missed === undefined) next.missed = 0; next.period = b.period; } // 다른 날로 미루면 못함 표시는 지워요
-    if (next.period !== p.period && p.scope === "day") {
-      next.moved = (p.moved || 0) + 1; // 미룬 횟수
-      if (p.ref) { const r = p.ref.split(":")[0] + ":" + next.period.slice(2); next.ref = (await env.DB.prepare("SELECT 1 FROM plans WHERE user_id = ? AND ref = ?").bind(user.id, r).first()) ? null : r; } // 공부 블록은 옮긴 날의 공부로 (그날 이미 있으면 연결만 풀어요)
-    }
     if (p.scope === "day") checkSlot(b, next);
     if (b.color !== undefined) next.color = tone(b.color);
     if (b.priority !== undefined) next.priority = prio(b.priority);
@@ -130,8 +116,8 @@ export function registerPlans(on) {
     if (next.auto_focus && !next.start) next.auto_focus = null;
     if (next.auto_focus !== p.auto_focus || next.start !== p.start || next.period !== p.period) next.focus_sent_at = null;
     next.updated_at = now();
-    await env.DB.prepare("UPDATE plans SET text = ?, done = ?, done_at = ?, missed = ?, period = ?, start = ?, mins = ?, color = ?, priority = ?, status = ?, project = ?, due = ?, subtasks = ?, note = ?, sort = ?, group_id = ?, auto_focus = ?, focus_sent_at = ?, ref = ?, moved = ?, updated_at = ? WHERE id = ?")
-      .bind(next.text, next.done, next.done_at, next.missed ? 1 : 0, next.period, next.start, next.mins, next.color, next.priority ?? null, next.status ?? null, next.project ?? null, next.due ?? null, next.subtasks ?? null, next.note ?? null, next.sort, next.group_id ?? null, next.auto_focus ?? null, next.focus_sent_at ?? null, next.ref ?? null, next.moved || 0, next.updated_at, p.id).run();
+    await env.DB.prepare("UPDATE plans SET text = ?, done = ?, done_at = ?, missed = ?, period = ?, start = ?, mins = ?, color = ?, priority = ?, status = ?, project = ?, due = ?, subtasks = ?, note = ?, sort = ?, group_id = ?, auto_focus = ?, focus_sent_at = ?, updated_at = ? WHERE id = ?")
+      .bind(next.text, next.done, next.done_at, next.missed ? 1 : 0, next.period, next.start, next.mins, next.color, next.priority ?? null, next.status ?? null, next.project ?? null, next.due ?? null, next.subtasks ?? null, next.note ?? null, next.sort, next.group_id ?? null, next.auto_focus ?? null, next.focus_sent_at ?? null, next.updated_at, p.id).run();
     if (next.auto_focus || p.auto_focus) await focusKick(env); // 알람 시각을 다시 맞춰요
     return json({ plan: outPlan(next) });
   });
@@ -164,7 +150,7 @@ export function registerPlans(on) {
     const b = await body(req);
     checkPeriod(b.scope, b.from);
     checkPeriod(b.scope, b.to);
-    const r = await env.DB.prepare("UPDATE plans SET period = ?, missed = 0, moved = moved + 1, ref = NULL, updated_at = ? WHERE user_id = ? AND scope = ? AND period = ? AND done = 0")
+    const r = await env.DB.prepare("UPDATE plans SET period = ?, missed = 0, updated_at = ? WHERE user_id = ? AND scope = ? AND period = ? AND done = 0")
       .bind(b.to, now(), user.id, b.scope, b.from).run();
     return json({ moved: r.meta.changes || 0 });
   });
