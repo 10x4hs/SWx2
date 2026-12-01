@@ -1006,6 +1006,41 @@ await section("calendar", async () => {
   r = await call("a", "GET", "/calendar/day?day=2027-02-30"); ok(r.status === 400, "calendar impossible date rejected");
 });
 
+// ---- 오늘 공부 블록 (plans.ref) · 미룬 횟수 (plans.moved) — 2026-12-01 ----
+await section("study-plans", async () => {
+  const F = "2027-02-10", F1 = "2027-02-11", F2 = "2027-02-12", T = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+  let r = await call("a", "POST", "/plans", { scope: "day", period: "D:" + F, text: "영어 · 오늘", start: "20:00", mins: 30, ref: "english:" + F });
+  const en = r.data.plan;
+  ok(r.status === 201 && en?.ref === "english:" + F && en?.moved === 0, "study: plan with ref english:<day> created");
+  r = await call("a", "POST", "/plans", { scope: "day", period: "D:" + F, text: "영어 또", ref: "english:" + F }); ok(r.status === 409, "study: same day + app twice → 409");
+  r = await call("a", "POST", "/plans", { scope: "day", period: "D:" + F, text: "x", ref: "english:" + F1 }); ok(r.status === 400, "study: ref day must match the plan day");
+  r = await call("a", "POST", "/plans", { scope: "day", period: "D:" + F, text: "x", ref: "cim:" + F }); ok(r.status === 400, "study: unknown app in ref → 400");
+  await call("a", "PUT", "/english/day", { day: F, blocks: { words: 20 } });
+  r = await call("a", "GET", "/calendar/day?day=" + F); ok(r.data.plans.find((p) => p.id === en.id)?.done === 0, "study: 20 of 30 English minutes → still open");
+  await call("a", "PUT", "/english/day", { day: F, blocks: { words: 20, sound: 15 } });
+  r = await call("a", "GET", "/calendar/day?day=" + F); ok(r.data.plans.find((p) => p.id === en.id)?.done === 1, "study: English minutes ≥ block length → plan done by itself");
+  // MBA: /mba/day 는 오늘(한국) 분을 더해요
+  r = await call("a", "POST", "/plans", { scope: "day", period: "D:" + T, text: "MBA · 오늘", mins: 15, ref: "mba:" + T });
+  const mb = r.data.plan; ok(r.status === 201, "study: MBA block for today");
+  const m0 = (await call("a", "GET", "/calendar/day?day=" + T)).data.courses?.mba?.minutes || 0;
+  await call("a", "PUT", "/mba/day", { minutes: 15 });
+  r = await call("a", "GET", "/calendar/day?day=" + T);
+  ok(r.data.courses?.mba?.minutes === m0 + 15 && typeof r.data.courses?.dev?.started === "boolean", "study: calendar day reports course minutes + started");
+  ok(r.data.plans.find((p) => p.id === mb.id)?.done === 1, "study: MBA minutes fill the block → done");
+  await call("a", "DELETE", "/plans/" + mb.id);
+  // 미룬 횟수 + 공부 블록은 옮긴 날의 공부로
+  r = await call("a", "POST", "/plans", { scope: "day", period: "D:" + F, text: "미루는 일" }); const x = r.data.plan;
+  r = await call("a", "PATCH", "/plans/" + x.id, { period: "D:" + F1 }); ok(r.data.plan?.moved === 1, "moved: +1 when the day changes");
+  r = await call("a", "PATCH", "/plans/" + x.id, { text: "미루는 일!" }); ok(r.data.plan?.moved === 1, "moved: unchanged when only the text changes");
+  await call("a", "POST", "/plans/carry", { scope: "day", from: "D:" + F1, to: "D:" + F2 });
+  r = await call("a", "GET", "/plans?periods=D:" + F2); ok(r.data.plans.find((p) => p.id === x.id)?.moved === 2, "moved: carry also counts");
+  r = await call("a", "POST", "/plans", { scope: "day", period: "D:" + F1, text: "영어 · 다음날", mins: 30, ref: "english:" + F1 }); const e1 = r.data.plan;
+  r = await call("a", "PATCH", "/plans/" + e1.id, { period: "D:" + F2 }); ok(r.data.plan?.ref === "english:" + F2, "study: moving a study block moves its ref to the new day");
+  r = await call("a", "PATCH", "/plans/" + en.id, { period: "D:" + F2 }); ok(r.status === 200 && r.data.plan?.ref === null, "study: moving onto a day that already has that app's block drops the link");
+  for (const id of [en.id, x.id, e1.id]) await call("a", "DELETE", "/plans/" + id);
+  await call("a", "PUT", "/english/day", { day: F });
+});
+
 // ---- 할 일별 집중 (logs.plan_id → plans.focus_mins) · 주간 회고 숫자 ----
 await section("auto-focus", async () => {
   // 지금(KST) 시작하는 계획에 자동 집중을 켜면 → RoomHub 가 바로 '시작'으로 보고 focus-due 에 나와요
