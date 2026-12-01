@@ -48,13 +48,16 @@ export function registerCalendar(on, { json, fail }) {
     const day = q.get("day") || "";
     if (!realDay(day)) fail(400, "날짜 형식이 올바르지 않아요.");
     const [ms0, ms1] = kstRange(day);
-    const [plans, logs, diary, english, record, notes] = await env.DB.batch([
+    const [plans, logs, diary, english, record, notes, courses] = await env.DB.batch([
       env.DB.prepare("SELECT * FROM plans WHERE user_id = ? AND period = ? ORDER BY CASE WHEN start IS NULL THEN 1 ELSE 0 END, start, sort, created_at").bind(user.id, "D:" + day),
       env.DB.prepare("SELECT id, at, text, kind, mins, plan_id FROM logs WHERE user_id = ? AND day = ? ORDER BY at, created_at").bind(user.id, day),
       env.DB.prepare("SELECT day, mood, body, updated_at FROM diaries WHERE user_id = ? AND day = ?").bind(user.id, day),
       env.DB.prepare("SELECT blocks, minutes, spoken, newwords, mistakes, sentence FROM english_days WHERE user_id = ? AND day = ?").bind(user.id, day),
       env.DB.prepare("SELECT score, self, ai_score, ai_note, ai_model, done, total, auto, saved_at FROM day_records WHERE user_id = ? AND day = ?").bind(user.id, day),
       env.DB.prepare("SELECT id, title, created_at, updated_at FROM notes WHERE user_id = ? AND updated_at >= ? AND updated_at < ? ORDER BY updated_at DESC LIMIT 30").bind(user.id, ms0, ms1),
+      // 오늘 공부 제안용: 과정을 시작했는지(읽은 카드가 있는지) · 그날 공부한 분
+      env.DB.prepare(`SELECT 'mba' AS k, EXISTS(SELECT 1 FROM mba_reads WHERE user_id = ?1) AS started, (SELECT minutes FROM mba_days WHERE user_id = ?1 AND day = ?2) AS minutes
+        UNION ALL SELECT 'dev', EXISTS(SELECT 1 FROM dev_reads WHERE user_id = ?1), (SELECT minutes FROM dev_days WHERE user_id = ?1 AND day = ?2)`).bind(user.id, day),
     ]);
     const en = english.results[0];
     const focusMins = logs.results.filter((l) => l.kind === "focus").reduce((a, l) => a + (l.mins || 0), 0);
@@ -67,6 +70,7 @@ export function registerCalendar(on, { json, fail }) {
       english: en ? { ...en, blocks: JSON.parse(en.blocks || "{}") } : null,
       record: record.results[0] || null,
       notes: notes.results.map((n) => ({ id: n.id, title: n.title, created: n.created_at >= ms0 })),
+      courses: Object.fromEntries(courses.results.map((c) => [c.k, { started: !!c.started, minutes: c.minutes || 0 }])),
     });
   });
 }

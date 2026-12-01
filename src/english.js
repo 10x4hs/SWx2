@@ -1,6 +1,7 @@
 // 영어 공부 (ENGLISH-OS 연동): 하루 블록 기록 · 내가 막힌 표현 · 라이트너 복습 카드
 // 전부 본인 것만 읽고 써요 — 다른 사람 id 는 아예 받지 않아요.
 // 공부 내용(문장·패턴·일정)은 public/english/data.json (scripts/english-import.mjs 가 볼트에서 만들어요)
+import { studyTick } from "./lib/study.js";
 
 const DAY_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const BLOCKS = ["words", "sound", "speak", "recall"];      // 매일 4블록
@@ -82,6 +83,7 @@ export function registerEnglish(on, { json, body, fail, uid, now }) {
        ON CONFLICT(user_id, day) DO UPDATE SET blocks = excluded.blocks, checks = excluded.checks, minutes = excluded.minutes, spoken = excluded.spoken,
          newwords = excluded.newwords, mistakes = excluded.mistakes, mood = excluded.mood, sentence = excluded.sentence, note = excluded.note, updated_at = excluded.updated_at`
     ).bind(user.id, day, JSON.stringify(blocks), JSON.stringify(checks), minutes, spoken, newwords, mistakes, mood, sentence, note, at).run();
+    await studyTick(env, user.id, "english", day, minutes); // 그날 시간표의 영어 블록 길이를 채웠으면 끝냄으로
     return json({ day: shapeDay({ day, blocks: JSON.stringify(blocks), checks: JSON.stringify(checks), minutes, spoken, newwords, mistakes, mood, sentence, note, updated_at: at }) });
   });
 

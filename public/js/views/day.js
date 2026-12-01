@@ -15,6 +15,7 @@ import { askPush } from "../auto-focus.js";
 import { icon } from "../icons.js";
 import { BLOCKS } from "../english/data.js";
 import { mountPlanClip, MOD } from "../plan-clip.js";
+import { studyItems, studyCard, addStudy, leftovers, leftBanner, openLeftovers } from "../plan-today.js"; // 오늘 공부 제안 · 지난 계획 정리
 import { planUndo } from "../plan-undo.js"; // ⌘Z · ⌘⇧Z: 옮기기 · 길이 · 이름 · 끝냄 · 우선순위 · 미루기 · 지우기 · 추가 · 붙여넣기
 
 const HOUR_PX = 252; // 한 시간 = 252px → 5분 = 21px = 글 한 줄. 언제나 실제 비율
@@ -84,7 +85,7 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
   // 누구의 하루를 볼지. 친구 것은 그 사람이 open 했을 때만, 읽기 전용 (추가 · 고치기 · 끌기 없음)
   let who = startWho && ctx.users.some((u) => u.id === startWho) ? startWho : me.id; // 홈의 친구 차트에서 오면 그 친구로 시작 (보기만)
   const ro = () => who !== me.id;
-  const S = { plans: null, spill: [], goals: null, diary: undefined, logs: [], english: null, record: null, notes: [], carry: 0, editSlot: null,
+  const S = { plans: null, spill: [], goals: null, diary: undefined, logs: [], english: null, record: null, notes: [], courses: {}, study: [], left: [], editSlot: null,
     sel: new Set(), hoverId: null, hoverMin: null, // 복사 · 붙여넣기 · 여러 개 고르기
     form: null, fold: loadFold(), pendingLoad: false, pendingDraw: false }; // form = 열린 추가 · 고치기 창의 칸 값 (다시 그려도 그대로) · fold = 접은 그룹
   let drag = null, lasso = null, justDragged = 0;
@@ -121,6 +122,7 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
     <div id="dp-aic"></div>
     <div class="dp-ai-score" id="dp-ai-score" hidden></div>
     ${future ? `<p class="dp-note">앞으로 올 날이에요. 시간표를 미리 적어 두면 그날 홈 차트에 그대로 나와요.</p>` : ""}
+    ${isToday ? `<div class="dp-today" id="dp-today"><div id="dp-left"></div><div id="dp-study-today"></div></div>` : ""}
     <!-- 그날 판은 AI 와 시간표만 (체크리스트 · 목표 · 점수 · 일기는 각자 페이지에서: #/checklist · #/goals · 홈 차트) -->
     <section class="cd-sec dp-tt" aria-labelledby="dp-tt-t">
       <div class="cd-sh"><h3 id="dp-tt-t">하루 계획표</h3><span class="row" style="gap:8px"><span class="faint" id="dp-tt-sum"></span><a class="faint dp-more" href="#/checklist/${day}">체크리스트 ›</a></span></div>
@@ -146,7 +148,8 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
       S.plans = all.filter((x) => x.period !== prevKey);
       S.spill = all.filter((x) => x.period === prevKey && x.start && toMin(x.start) + (x.mins || 30) > 1440);
       S.goals = g.plans || []; S.diary = di.diary;
-      Object.assign(S, { logs: d.logs || [], english: d.english, record: d.record, notes: d.notes || [] });
+      Object.assign(S, { logs: d.logs || [], english: d.english, record: d.record, notes: d.notes || [], courses: d.courses || {} });
+      if (isToday) studyItems(ctx, day, S).then((items) => { if (alive && my === loadSeq) { S.study = items; drawToday(); } });
       for (const id of [...S.sel]) if (!S.plans.some((x) => x.id === id)) S.sel.delete(id);
       if (busy()) S.pendingDraw = true; else drawAll();
     } catch (e) { if (alive && my === loadSeq) toast(e.message, "err"); }
@@ -163,14 +166,13 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
       if (c && alive) { c.hidden = n < 2; c.textContent = `연속 ${n}일 달성`; }
     } catch {}
     try {
-      const { plans } = await api.plans(["D:" + ymd(addDays(date, -1))]);
-      S.carry = plans.filter((p) => !p.done).length;
-      if (alive) drawCarry();
+      S.left = await leftovers(day);
+      if (alive) drawToday();
     } catch {}
   }
 
   // ---------- drawing ----------
-  function drawAll() { drawGoals(); drawDiary(); drawGrid(); if (!future) { drawStudy(); drawRecord(); drawScore(); } }
+  function drawAll() { drawGoals(); drawDiary(); drawGrid(); drawToday(); if (!future) { drawStudy(); drawRecord(); drawScore(); } }
 
   // ---------- 하루 점수: 유리 링 + 우선순위 색 차트 + 내 점수 + 14일 흐름 ----------
   const PRIO_COL = { low: "var(--p-low)", medium: "var(--p-medium)", high: "var(--p-high)", xhigh: "var(--p-xhigh)", max: "var(--p-max)", none: "var(--ink-3)" };
@@ -207,18 +209,26 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
   }
   async function loadTrend() { try { const r = await api.recentRecords(day, 14); if (!alive) return; S.trend = r.days || []; drawTrend(); } catch { S.trend = []; } }
 
-  function drawCarry() {
-    const c = $("#dp-carry", el); if (!c) return;
-    c.innerHTML = S.carry ? `<div class="banner dp-banner"><p>어제 못 끝낸 일이 <b>${S.carry}개</b> 있어요. 오늘로 가져와서 다시 계획할까요?</p>
-      <button class="btn sm" type="button" id="dp-carry-btn">오늘로 가져오기</button></div>` : "";
-    $("#dp-carry-btn", c)?.addEventListener("click", async () => {
-      try {
-        const { moved } = await api.carry("day", "D:" + ymd(addDays(date, -1)), key);
-        toast(`${moved}개를 오늘로 옮겼어요.`);
-        S.carry = 0; drawCarry(); load(); changed("plans");
-      } catch (e) { toast(e.message, "err"); }
-    });
+  // 오늘만 · 내 하루일 때만: 지난 계획 정리 띠 + 오늘 공부 제안 (plan-today.js)
+  function drawToday() {
+    const box = $("#dp-today", el); if (!box) return;
+    const mine = !ro();
+    box.hidden = !mine || (!S.left.length && !S.study.length);
+    if (!mine) return;
+    $("#dp-left", box).innerHTML = leftBanner(S.left.length);
+    $("#dp-study-today", box).innerHTML = studyCard(S.study, S.plans || [], day);
   }
+  const onTodayClick = async (e) => {
+    const add = e.target.closest("[data-st-add]");
+    if (add) {
+      const it = S.study.find((x) => x.app === add.dataset.stAdd); if (!it) return;
+      add.disabled = true;
+      try { await addStudy(it, S.plans || [], day, isToday); load(); changed("plans"); } catch (err) { toast(err.message, "err"); add.disabled = false; }
+      return;
+    }
+    if (e.target.closest("[data-left-open]") && S.left.length) openLeftovers(S.left, day, async (n) => { if (!n || !alive) return; load(); changed("plans"); try { S.left = await leftovers(day); drawToday(); } catch {} });
+  };
+  el.addEventListener("click", onTodayClick);
 
   function status(p) {
     if (p.done) return "done";
@@ -361,7 +371,10 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
     if (f) { const i = (focusName && f.elements[focusName]) || f.text; i.focus({ preventScroll: true }); if (i === f.text) i.setSelectionRange(i.value.length, i.value.length); }
     drawSelBar();
     if (!S.editSlot) queueMicrotask(flush); // 창이 닫혔으면 미뤄 둔 다시 불러오기 · 다시 그리기
-    $("#dp-tt-sum", el).textContent = timed.length ? `${timed.length}개 · ${hm(timed.reduce((a, p) => a + (p.mins || 0), 0))}` : "";
+    // 잡은 시간 — 9시간을 넘으면 작게 알려요 (너무 많이 잡은 날은 대개 못 끝내요)
+    const sum = $("#dp-tt-sum", el), tot = timed.reduce((a, p) => a + (p.mins || 0), 0), over = tot > 540;
+    sum.textContent = timed.length ? `${timed.length}개 · ${hm(tot)}${over ? " · 많아요" : ""}` : "";
+    sum.classList.toggle("dp-over", over); sum.title = over ? "하루에 9시간 넘게 잡았어요. 꼭 할 것만 남겨 보세요." : "";
   }
 
   // 시간이 없는 하루 계획 = 그날 꼭 할 것
@@ -898,7 +911,7 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
     window.removeEventListener("pointerup", endLasso); window.removeEventListener("pointercancel", endLasso);
     window.removeEventListener("trio:changed", onChanged);
     el.removeEventListener("change", onElChange);
-    el.removeEventListener("click", onElClick);
+    el.removeEventListener("click", onElClick); el.removeEventListener("click", onTodayClick);
     el.removeEventListener("dblclick", onElDbl);
     stopClip(); pu.dispose(); document.removeEventListener("keydown", onSelKey);
     clearInterval(tick);
