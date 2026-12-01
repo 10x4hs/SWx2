@@ -1870,43 +1870,6 @@ try {
     }
 
     });
-    // 오늘 화면: 지난 계획 한 장씩 정리 · 오늘 공부 제안을 시간표에 넣기 (plan-today.js, 2026-12-01)
-    await sec("plan-today", async () => {
-      errs = [];
-      const dayN = (n) => p.evaluate((k) => { const d = new Date(Date.now() + k * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }, n);
-      const T = await dayN(0), api = (m, path, data) => ctx.request[m](BASE + "/api" + path, { headers: H, ...(data ? { data } : {}) }).then((r) => r.json());
-      // 이 계정에 남아 있던 지난 7일 계획은 못함으로 (다른 구역이 남긴 것) · 지난 실행의 오늘 영어 블록은 지워요
-      const old = (await api("get", `/plans?days=${await dayN(-7)}..${await dayN(-1)}`)).plans || [];
-      for (const q of old.filter((q) => !q.done && !q.missed && !q.ref)) await api("patch", "/plans/" + q.id, { missed: true });
-      for (const q of ((await api("get", "/plans?periods=D:" + T)).plans || []).filter((q) => q.ref)) await api("delete", "/plans/" + q.id);
-      let a = (await api("post", "/plans", { scope: "day", period: "D:" + (await dayN(-5)), text: "정리 A " + tv, start: "10:00", mins: 30 })).plan;
-      for (const n of [-4, -3, -2]) a = (await api("patch", "/plans/" + a.id, { period: "D:" + (await dayN(n)) })).plan;
-      const b = (await api("post", "/plans", { scope: "day", period: "D:" + (await dayN(-1)), text: "정리 B " + tv })).plan;
-      await go("#/calendar/" + T, ".dp-left");
-      const banner = await p.evaluate(() => document.querySelector(".dp-left")?.textContent.replace(/\s+/g, " ").trim() || "");
-      await p.click("[data-left-open]"); await p.waitForSelector("dialog.dp-rp[open]", { timeout: 4000 });
-      const c1 = await p.evaluate(() => ({ text: document.querySelector(".dp-rp-text")?.textContent, moved: document.querySelector(".dp-moved")?.textContent, step: document.querySelector(".dp-rp-head span")?.textContent, focus: document.activeElement?.dataset.rp }));
-      if (process.env.SHOT) await p.locator("dialog.dp-rp").screenshot({ path: `${process.env.SHOT}/plan-left-${w}.png` }).catch(() => {});
-      await p.click("[data-rp=today]"); await until(() => p.evaluate(() => /정리 B/.test(document.querySelector(".dp-rp-text")?.textContent || "")), 4000);
-      await p.click("[data-rp=delete]"); await until(() => p.evaluate(() => !document.querySelector("dialog.dp-rp")), 4000);
-      const A = (await api("get", "/plans?periods=D:" + T)).plans.find((q) => q.id === a.id), B = (await api("get", "/plans?periods=" + b.period)).plans.find((q) => q.id === b.id);
-      await until(() => p.evaluate(() => !document.querySelector(".dp-left")), 4000);
-      const gone = await p.evaluate(() => !document.querySelector(".dp-left"));
-      ok(/2개/.test(banner) && c1.text === "정리 A " + tv && c1.moved === "3번 미룸" && c1.step === "1 / 2" && c1.focus === "today" && A?.moved === 4 && !B && gone && !errs.length,
-        `${tv} · 지난 계획 정리 — 띠 "${banner.slice(0, 40)}" · 첫 장 ${c1.text} · ${c1.moved} · ${c1.step} · 오늘로 → 이동 ${A?.period === "D:" + T} 미룸 ${A?.moved} · 지우기 → ${!B} · 띠 사라짐 ${gone}${errs.length ? " — " + errs[0] : ""}`);
-      // 오늘 공부: 영어 제안 → 시간표에 넣기 → 빈 시각에 블록 (ref = english:오늘)
-      await p.waitForSelector('[data-st-add="english"]', { timeout: 6000 }).catch(() => {});
-      const row0 = await p.evaluate(() => document.querySelector('[data-st-add="english"]')?.closest(".dp-st-row")?.textContent.replace(/\s+/g, " ").trim() || "");
-      if (process.env.SHOT) await p.locator("#dp-today").screenshot({ path: `${process.env.SHOT}/plan-today-${w}.png` }).catch(() => {});
-      await p.click('[data-st-add="english"]');
-      const en = await until(async () => ((await api("get", "/plans?periods=D:" + T)).plans || []).find((q) => q.ref === "english:" + T), 5000);
-      await until(() => p.evaluate(() => !!document.querySelector(".dp-st-row.in .dp-st-state")), 4000);
-      const st = await p.evaluate(() => document.querySelector(".dp-st-row.in .dp-st-state")?.textContent || "");
-      const inGrid = await p.evaluate((id) => !!document.querySelector(`#dp-grid [data-id="${id}"], #dp-allday [data-id="${id}"]`), en?.id);
-      ok(/영어/.test(row0) && en && en.mins > 0 && (en.start === null || /^\d\d:\d0$/.test(en.start)) && /\/\d+분|끝/.test(st) && inGrid && !errs.length,
-        `${tv} · 오늘 공부 — 제안 "${row0.slice(0, 40)}" · 넣음 ${en?.start ?? "시각 없이"} ${en?.mins}분 · 상태 "${st}" · 시간표에 ${inGrid}${errs.length ? " — " + errs[0] : ""}`);
-      for (const id of [a.id, en?.id].filter(Boolean)) await api("delete", "/plans/" + id);
-    });
     // 할 일 칸 여러 줄: Shift+Enter 줄바꿈 · Tab 들여쓰기 · ⇧Tab 내어쓰기 · Enter 저장, 블록 제목에 들여쓴 그대로 (2026-11-10)
     await sec("plan-indent", async () => {
       errs = [];

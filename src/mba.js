@@ -9,7 +9,6 @@
 import { aiText } from "./ai.js";
 import { sseResponse, relay } from "./lib/sse.js";
 import { kstTodayReq } from "./lib/day.js";
-import { studyTick } from "./lib/study.js";
 
 const GAP = [0, 1, 3, 7, 21, 60]; // stage → 다음 복습까지 날 수
 const DONE = 6;
@@ -157,7 +156,6 @@ function registerCourse(on, { json, body, fail, now }, key) {
     await env.DB.prepare(`INSERT INTO ${T.days} (user_id, day, minutes, plan, updated_at) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(user_id, day) DO UPDATE SET minutes = MIN(600, minutes + excluded.minutes), plan = COALESCE(excluded.plan, plan), updated_at = excluded.updated_at`)
       .bind(user.id, today, add, plan, t).run();
-    if (add) { const r = await env.DB.prepare(`SELECT minutes FROM ${T.days} WHERE user_id = ? AND day = ?`).bind(user.id, today).first(); await studyTick(env, user.id, key, today, r?.minutes || 0); } // 시간표의 오늘 공부 블록
     return json(await state(req, env, user.id));
   });
 

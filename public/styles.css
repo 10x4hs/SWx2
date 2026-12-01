@@ -1357,37 +1357,6 @@ a.btn { text-decoration: none; }
 .dp-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .dp-note { margin: -4px 0 0; font-size: var(--fs-md); line-height: 1.5; color: var(--ink-2); padding: 10px 12px; border-radius: 12px; background: var(--track); }
 .dp-banner { margin: 0; }
-/* 오늘 공부 제안 · 지난 계획 정리 (plan-today.js) — 종이 위 목록 한 줄씩, 장식 없이 */
-.dp-today { display: grid; gap: 10px; }
-.dp-today[hidden] { display: none; }
-.dp-st { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
-.dp-st h3 { margin: 0; font-size: var(--fs-md); font-weight: 650; color: var(--ink-2); }
-.dp-st-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.dp-st-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--line); }
-.dp-st-row:first-child { border-top: 0; }
-.dp-st-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; color: inherit; text-decoration: none; }
-.dp-st-main b { flex: none; font-size: var(--fs-md); font-weight: 650; }
-.dp-st-main span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--ink-3); }
-.dp-st-main:hover b, .dp-st-main:focus-visible b { text-decoration: underline; text-underline-offset: 3px; }
-.dp-st-min { flex: none; font-size: var(--fs-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.dp-st-state { flex: none; font-size: var(--fs-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.dp-st-row.done .dp-st-state { color: var(--ok); font-weight: 600; }
-.dp-st-row.done .dp-st-main b { color: var(--ink-3); }
-.dp-st-hint { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--ink-3); line-height: 1.5; }
-#dp-tt-sum.dp-over { color: var(--err); font-weight: 600; }
-.dp-rp { width: min(440px, calc(100vw - 32px)); padding: 18px 20px 16px; border: 1px solid var(--line-2); border-radius: var(--r-lg); background: var(--paper-solid); color: var(--ink); box-shadow: var(--e-4); }
-.dp-rp::backdrop { background: rgba(10, 10, 20, .32); }
-.dp-rp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.dp-rp-head h2 { margin: 0; font: 650 17px/1.3 var(--font-display); letter-spacing: -.01em; }
-.dp-rp-head span { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-.dp-rp-card { margin: 14px 0; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.dp-rp-when { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--fs-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.dp-rp-text { margin: 6px 0 0; font-size: var(--fs-xl); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
-.dp-rp-tip { margin: 8px 0 0; font-size: var(--fs-sm); }
-.dp-moved { font-size: var(--fs-xs); }
-.dp-rp-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.dp-rp-close { margin: 10px auto 0; display: block; }
-@media (max-width: 600px) { .dp-st { padding: 10px 12px; } .dp-st-main { flex-direction: column; gap: 0; } .dp-st-main span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
 .dp-hint { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-3); }
 .dp-focus { flex: none; font-size: var(--fs-xs); font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--track); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dp-play { flex: none; color: var(--ink-2); border: 1px solid var(--line-2); }

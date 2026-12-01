@@ -17,3 +17,7 @@ Date: 2026-12-01
 
 ## Out of scope
 - 친구 현황 · 연속 기록 (C안), 알림 · 위젯, 자동 시간 배치.
+
+## Outcome (2026-12-01, same day)
+- Shipped in PR #227, then reverted: the user saw the leftover banner + "오늘 공부" card on top of the Plan timetable and said "너무 불편해 이거 다시 전으로 돌려".
+- Kept: migration 0075 columns (plans.ref, plans.moved) stay in the DB unused — dropping them would need another prod migration. Kept the separate home clock fix.
