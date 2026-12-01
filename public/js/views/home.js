@@ -265,6 +265,8 @@ export function mount(root, ctx) {
 
   // ---------- Day 쪽 시계의 날짜 (‹ ›) ----------
   const inRange = (d) => !!S.range && d >= S.range[0] && d <= S.range[1];
+  // 그날을 그리려면 전날도 있어야 해요(자정을 넘는 조각) → 둘 중 하나라도 범위 밖이면 따로 불러와요 (범위 첫날에 "불러오는 중"이 멈춰 있었어요, 2026-12-01)
+  const needFetch = (d) => !(inRange(d) && inRange(shiftDay(d, -1)));
   // 그날 계획: 처음에 불러온 범위(이번 달 · 이번 주 · 내일)면 바로, 아니면 따로 불러와 기억해요 (null = 아직 불러오는 중)
   function plansOn(d) {
     const pd = shiftDay(d, -1); // 전날 계획도 같이 — 자정을 넘어 이어지는 조각
@@ -300,7 +302,7 @@ export function mount(root, ctx) {
     const d = k === "today" ? todayStr : shiftDay(S.day, k === "prev" ? -1 : 1);
     if (d === S.day) return;
     S.day = d; keepDay(d);
-    if (!inRange(d)) fetchDay(d, true); // 기억해 둔 값이 있으면 바로 보이고, 새 값이 오면 다시 그려요
+    if (needFetch(d)) fetchDay(d, true); // 기억해 둔 값이 있으면 바로 보이고, 새 값이 오면 다시 그려요
     draw(false);
   }
 
@@ -353,7 +355,7 @@ export function mount(root, ctx) {
       $$("[data-who]", root).forEach((b) => b.setAttribute("aria-selected", String(b.dataset.who === S.who)));
       drawCheer();
       draw();
-      if (!inRange(S.day)) fetchDay(S.day, true);
+      if (needFetch(S.day)) fetchDay(S.day, true);
     } catch (e) { toast(e.message, "err"); }
   }
 

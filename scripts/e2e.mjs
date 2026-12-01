@@ -1931,7 +1931,8 @@ try {
       await p.evaluate(() => { localStorage.setItem("trio-home-page", "3"); localStorage.setItem("trio-guide-off", "1"); localStorage.removeItem("trio-home-day"); });
       await go("#/", 2500);
       const dn = () => p.evaluate(() => { const svg = document.querySelector(".pg-slide:not(.out) svg.ch-day-clock"); return { label: svg?.querySelector(".ch-dnav-t")?.textContent || "", cap: svg?.querySelector(".ch-cap")?.textContent || "", hand: !!svg?.querySelector(".ch-hand"), todayBtn: !!svg?.querySelector('[data-dnav="today"]'), kept: localStorage.getItem("trio-home-day"), hash: location.hash }; });
-      const tap = async (k) => { await p.click(`.pg-slide:not(.out) svg [data-dnav="${k}"]`); await sleep(500); };
+      // 이번 달 밖의 날(예: 1일의 어제)은 따로 불러와요 → "불러오는 중"이 사라질 때까지 (0.5초 고정이면 달 첫날에 실패했어요, 2026-12-01)
+      const tap = async (k) => { await p.click(`.pg-slide:not(.out) svg [data-dnav="${k}"]`); await sleep(200); await until(() => p.evaluate(() => !/불러오는 중/.test(document.querySelector(".pg-slide:not(.out) svg.ch-day-clock")?.textContent || "")), 4000); };
       const at = (m) => p.evaluate((m) => { const svg = document.querySelector(".pg-slide:not(.out) svg[data-dial]"); const [cx, cy, ri, ro] = svg.dataset.dial.split(" ").map(Number), r = (ri + ro) / 2, a = (m / 1440) * 2 * Math.PI - Math.PI / 2; const q = new DOMPoint(cx + r * Math.cos(a), cy + r * Math.sin(a)).matrixTransform(svg.getScreenCTM()); return [q.x, q.y]; }, m);
       const d0 = await dn();
       await tap("next"); const d1 = await dn();
