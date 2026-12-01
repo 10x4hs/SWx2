@@ -16,7 +16,7 @@ const CSS_PROBE = { mba: "rgb(5, 6, 7)", psy: "rgb(8, 8, 10)" };
 export async function lazyE2E({ browser, BASE, H, ok, VIEWPORTS, TEAM, tag }) {
   const u = "t_e2z" + tag;
   const sq = (q) => execFileSync("npx", ["wrangler", "d1", "execute", "dsm-mafia", "--local", "--command", q], { stdio: "ignore" });
-  execFileSync("node", ["scripts/add-user.mjs", u, "나눠받기", "password1", "--team=" + TEAM, "--features=all"], { stdio: "ignore" });
+  execFileSync("node", ["scripts/add-user.mjs", u, "나눠받기", "password1", "--team=" + TEAM, "--features=all", "--dock=all"], { stdio: "ignore" }); // --dock=all: Dock 아이콘을 하나씩 다 눌러 봐요 (기본으로 빼 두는 CIM · Obsidian 까지)
   // 관리자 + psy: 관리자 화면 · SVM · Psychology 까지 열 수 있는 사람이어도 첫 화면에선 안 받아야 해요
   sq(`UPDATE users SET role = 'admin' WHERE username = '${u}'; INSERT OR IGNORE INTO user_features (user_id, feature, at) SELECT id, 'psy', ${Date.now()} FROM users WHERE username = '${u}'`);
   try {

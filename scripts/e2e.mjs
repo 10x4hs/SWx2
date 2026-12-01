@@ -63,15 +63,15 @@ for (let i = 0; i < 40; i++) { try { await fetch(BASE + "/"); break; } catch { a
 // 따로 돌 때 서로 안 부딪히게 계정 이름 끝에 E2E_WORKER(한 글자)를 붙여요.
 const VIEWPORTS = (process.env.E2E_VIEWPORTS || "desktop,phone").split(",");
 execFileSync("node", ["scripts/test-cleanup.mjs", "--stale"], { stdio: "ignore" }); // 지난번에 멈춘 실행이 남긴 2시간 넘은 t_… 계정
-const tag = Date.now().toString(36) + (process.env.E2E_WORKER || "").replace(/[^a-z0-9]/g, "").slice(0, 2), user = "t_e2e" + tag, friend = "t_e2f" + tag, outsider = "t_e2o" + tag, lockedU = "t_e2l" + tag; // lockedU = ⑧-6 잠긴 기능만 있는 새 친구 (구역 안에서 만들어요) · outsider = ⑱ 같은 팀이지만 일기 기능이 없는 사람
+const tag = Date.now().toString(36) + (process.env.E2E_WORKER || "").replace(/[^a-z0-9]/g, "").slice(0, 2), user = "t_e2e" + tag, friend = "t_e2f" + tag, outsider = "t_e2o" + tag, lockedU = "t_e2l" + tag, appsU = "t_e2h" + tag; // lockedU = ⑧-6 잠긴 기능만 있는 새 친구 (구역 안에서 만들어요) · outsider = ⑱ 같은 팀이지만 일기 기능이 없는 사람 · appsU = ⑧-7 Dock 에 보일 앱을 한 번도 안 고른 사람
 // 컴퓨터 · 폰을 같이 돌릴 때는 실행마다 임시 팀을 따로 — 한 팀이면 서로의 집중 · 상태가 보여서 화면이 달라져요 (집중 섬 띠 검사가 그래서 실패했어요)
 const TEAM = process.env.E2E_WORKER ? "t_team_" + tag : "swx2";
 if (TEAM !== "swx2") execFileSync("npx", ["wrangler", "d1", "execute", "dsm-mafia", "--local", "--command", `INSERT OR IGNORE INTO teams (id, name, code, created_at) VALUES ('${TEAM}', '검사 ${tag}', '${tag}', ${Date.now()})`], { stdio: "ignore" });
-execFileSync("node", ["scripts/add-user.mjs", user, "화면검사", "password1", "--team=" + TEAM, "--features=all"], { stdio: "ignore" });
+execFileSync("node", ["scripts/add-user.mjs", user, "화면검사", "password1", "--team=" + TEAM, "--features=all", "--dock=all"], { stdio: "ignore" }); // --dock=all: 기본으로 빼 두는 CIM · Obsidian 도 Dock 에 (그 아이콘을 누르는 구역이 많아요)
 execFileSync("node", ["scripts/add-user.mjs", friend, "검사친구", "password1", "--team=" + TEAM, "--features=all"], { stdio: "ignore" }); // ⑨ 공개 페이지를 올리는 친구
 execFileSync("node", ["scripts/add-user.mjs", outsider, "모임밖", "password1", "--team=" + TEAM, "--features=all"], { stdio: "ignore" });
-let dockMoreUser = false; // ⑧-6 계정은 한 번만 만들어요 (컴퓨터 · 폰이 같이 써요)
-const cleanup = () => execFileSync("npx", ["wrangler", "d1", "execute", "dsm-mafia", "--local", "--command", `DELETE FROM users WHERE username IN ('${user}', '${friend}', '${outsider}', '${lockedU}'); DELETE FROM teams WHERE id = '${TEAM}' AND id <> 'swx2'`], { stdio: "ignore" }); // 페이지 · 기록은 같이 지워져요 (ON DELETE CASCADE)
+let dockMoreUser = false, dockAppsUser = false; // ⑧-6 · ⑧-7 계정은 한 번만 만들어요 (컴퓨터 · 폰이 같이 써요)
+const cleanup = () => execFileSync("npx", ["wrangler", "d1", "execute", "dsm-mafia", "--local", "--command", `DELETE FROM users WHERE username IN ('${user}', '${friend}', '${outsider}', '${lockedU}', '${appsU}'); DELETE FROM teams WHERE id = '${TEAM}' AND id <> 'swx2'`], { stdio: "ignore" }); // 페이지 · 기록은 같이 지워져요 (ON DELETE CASCADE)
 
 // 과목 페이지: 화면을 꽉 채우는 한 장짜리 · 여러 파일(style.css · app.js)짜리
 const FULL = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}body{display:grid;place-items:center;background:#1b6}</style><p>꽉 차야 해요</p>`;
@@ -274,7 +274,7 @@ try {
     try {
       errs = [];
       const prefsNow = async () => (await (await ctx.request.get(BASE + "/api/apps/prefs/state", { headers: H })).json());
-      const resetPrefs = async () => { const cur = await prefsNow(); await ctx.request.put(BASE + "/api/apps/prefs/state", { headers: H, data: { data: {}, at: cur.updated_at } }); };
+      const resetPrefs = async () => { const cur = await prefsNow(); await ctx.request.put(BASE + "/api/apps/prefs/state", { headers: H, data: { data: { dock_hidden: [] }, at: cur.updated_at } }); }; // Dock 앱은 다 보이게 그대로 (add-user --dock=all)
       const checked = (key) => p.evaluate((k) => document.querySelector(`[data-pref="${k}"] [aria-checked="true"]`)?.dataset.v || "", key);
       await resetPrefs();
       await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("trio-prefs:") || ["mb-minutes2", "dv-minutes", "trio-en-rate", "focus-custom-min"].includes(k)) localStorage.removeItem(k); });
@@ -313,7 +313,7 @@ try {
         `${tv} · 설정 — 옛 기기 값 한 번 올리기 ${JSON.stringify(mig)} · 계정 ${JSON.stringify(up)} · 다시 생긴 옛 값은 무시 ${once}/${rate2}`);
     } catch (e) { ok(false, `${tv} · 설정 한 곳 — ${String(e.message).split("\n")[0]}`); }
     await dctx?.close().catch(() => {});
-    { const cur = await (await ctx.request.get(BASE + "/api/apps/prefs/state", { headers: H })).json(); await ctx.request.put(BASE + "/api/apps/prefs/state", { headers: H, data: { data: {}, at: cur.updated_at } }); }
+    { const cur = await (await ctx.request.get(BASE + "/api/apps/prefs/state", { headers: H })).json(); await ctx.request.put(BASE + "/api/apps/prefs/state", { headers: H, data: { data: { dock_hidden: [] }, at: cur.updated_at } }); }
     await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("trio-prefs:") || k === "sw-list:toc") localStorage.removeItem(k); }).catch(() => {});
     });
     // ---------- ⑧-4 작은 화면(14인치 · 높이 640) + 자동 숨김: 앱 줄만 스크롤 · 타이머 · 프로필은 화면 안 · 스크롤바 / 집중 타이머 '직접' 시간 ----------
@@ -361,8 +361,9 @@ try {
       const dock = await lp.evaluate(() => ({ navs: [...document.querySelectorAll("#dock-list [data-nav]")].map((a) => a.dataset.nav), badges: document.querySelectorAll("#dock-list .lock-badge, #dock-list .locked").length, tiles: document.querySelectorAll("#dock-list #dock-more-btn").length }));
       const noLocked = LOCKED.every((k) => !dock.navs.includes(k)) && dock.badges === 0;
       await lp.click("#dock-more-btn"); await sleep(400);
-      const pop = await lp.evaluate(() => { const p = document.querySelector("#dock-more-pop"); return p && { rows: [...p.querySelectorAll(".dm-row")].map((r) => [r.querySelector(".dm-txt b")?.textContent, r.querySelector(".dm-txt small")?.textContent, !!r.querySelector(".dm-req, .dm-state")]), head: p.querySelector("h2")?.textContent, exp: document.querySelector("#dock-more-btn").getAttribute("aria-expanded"), inView: (() => { const b = p.getBoundingClientRect(); return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; })() }; });
-      const listed = pop?.rows.length === LOCKED.length && pop.rows.every(([n, why, act]) => n && /잠김|신청함/.test(why) && act) && pop.head === "더보기" && pop.exp === "true" && pop.inView;
+      const pop = await lp.evaluate(() => { const p = document.querySelector("#dock-more-pop"); return p && { rows: [...p.querySelectorAll(".dm-row:not(.dm-off)")].map((r) => [r.querySelector(".dm-txt b")?.textContent, r.querySelector(".dm-txt small")?.textContent, !!r.querySelector(".dm-req, .dm-state")]), off: [...p.querySelectorAll(".dm-off .dm-txt b")].map((b) => b.textContent).join(), head: p.querySelector("h2")?.textContent, exp: document.querySelector("#dock-more-btn").getAttribute("aria-expanded"), inView: (() => { const b = p.getBoundingClientRect(); return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; })() }; });
+      // 잠긴 앱 줄 + 한 번도 안 고른 사람이라 기본으로 뺀 Obsidian 한 줄 (CIM 은 잠겨서 잠긴 줄로 — ⑧-7)
+      const listed = pop?.rows.length === LOCKED.length && pop.rows.every(([n, why, act]) => n && /잠김|신청함/.test(why) && act) && pop.off === "Obsidian" && pop.head === "더보기" && pop.exp === "true" && pop.inView;
       const [reqF, reqName] = tv === "컴퓨터" ? ["news", "Newsletter"] : ["cim", "CIM"]; // 컴퓨터 · 폰이 같은 계정이라 신청은 따로
       await lp.locator(`#dock-more-pop .dm-req[data-f="${reqF}"]`).click(); await sleep(900);
       const waiting = await lp.evaluate((nm) => [...document.querySelectorAll("#dock-more-pop .dm-row")].find((r) => r.querySelector(".dm-txt b")?.textContent === nm)?.querySelector(".dm-state")?.textContent || "", reqName);
@@ -390,9 +391,59 @@ try {
       const shut = Object.keys(NAVF).filter((k) => !open.includes(NAVF[k]));
       const fullTile = Object.keys(NAVF).every((k) => mine.navs.includes(k) === !shut.includes(k)) && mine.tile === (shut.length ? 1 : 0);
       ok(noLocked && dock.tiles === 1 && listed && /기다리는/.test(waiting) && pending && closed && sameName && korean(meTxt) && korean(cmTxt) && fullTile,
-        `${tv} · Dock 더보기 — 잠긴 앱 Dock 밖 ${noLocked} (${dock.navs.join(",")}) · 타일 ${dock.tiles} · 창 ${pop?.rows.length}줄 ${listed} · 신청 → "${waiting}" 서버 ${pending} · Esc 초점 ${closed} · 이름 ${planT.join("=")} ${roomT.join("=")} · 프로필 "${meTxt}" · 우클릭 "${cmTxt}" · 열린 사람 Dock ${fullTile} (잠김 ${shut.join(",") || "없음"} · 타일 ${mine.tile})`);
+        `${tv} · Dock 더보기 — 잠긴 앱 Dock 밖 ${noLocked} (${dock.navs.join(",")}) · 타일 ${dock.tiles} · 창 ${pop?.rows.length}줄 + 뺀 앱 "${pop?.off}" ${listed} · 신청 → "${waiting}" 서버 ${pending} · Esc 초점 ${closed} · 이름 ${planT.join("=")} ${roomT.join("=")} · 프로필 "${meTxt}" · 우클릭 "${cmTxt}" · 열린 사람 Dock ${fullTile} (잠김 ${shut.join(",") || "없음"} · 타일 ${mine.tile})`);
     } catch (e) { ok(false, `${tv} · Dock 더보기 — ${String(e.message).split("\n")[0]}`); }
     await lc?.close();
+    });
+    // ---------- ⑧-7 Dock 에 보일 앱 (2026-12-01, dock-apps.js): 한 번도 안 고른 사람은 CIM · Obsidian 이 Dock 대신 '더보기' → 거기서 열기('지금 여기' 점)
+    //            · 'Dock 에 다시 두기' → 바로 Dock 에 (계정 저장 · 초점은 남은 줄) · 설정 → 화면 스위치로 빼고 두기가 바로 · 새로고침해도 그대로 · 키보드 Space ----------
+    await sec("dock-apps", async () => {
+    let ac;
+    try {
+      if (!dockAppsUser) { execFileSync("node", ["scripts/add-user.mjs", appsU, "앱고르기", "password1", "--team=" + TEAM, "--features=all"], { stdio: "ignore" }); dockAppsUser = true; } // --dock=all 없이 = 기본값 (psy 는 잠김)
+      ac = await browser.newContext({ viewport: { width: w, height: h } });
+      await ac.request.post(BASE + "/api/auth/login", { headers: H, data: { username: appsU } });
+      const prefs = async () => (await (await ac.request.get(BASE + "/api/apps/prefs/state", { headers: H })).json());
+      { const cur = await prefs(); if (cur.updated_at) await ac.request.put(BASE + "/api/apps/prefs/state", { headers: H, data: { data: {}, at: cur.updated_at } }); } // 앞 차례(컴퓨터)가 고른 것 지우기 = 한 번도 안 고른 사람
+      const ap = await ac.newPage(), aerrs = [];
+      ap.on("pageerror", (e) => aerrs.push(e.message));
+      const navs = () => ap.evaluate(() => [...document.querySelectorAll("#dock-list [data-nav]")].map((a) => a.dataset.nav));
+      const shot = async (name, clip) => { if (process.env.DOCK_APPS_SHOT) await ap.screenshot({ path: process.env.DOCK_APPS_SHOT.replace(/(\.png)?$/, `-${name}-${w < 861 ? "phone" : "desktop"}.png`), clip }); };
+      await ap.goto(BASE + "/#/"); await ap.waitForSelector("#dock-list [data-nav]", { timeout: 10000 }).catch(() => {});
+      await ap.evaluate(async () => { const me = (await (await fetch("/api/me")).json()).user; localStorage.setItem("trio-brain-intro:" + me.id, "1"); }); // Obsidian 처음 안내는 brain 구역이 봐요
+      // 1) 처음: CIM · Obsidian 은 Dock 에 없고 '더보기' 타일 (이름에 개수)
+      const d0 = await navs(), label = (await ap.getAttribute("#dock-more-btn", "aria-label").catch(() => "")) || "";
+      const first = !d0.includes("cim") && !d0.includes("brain") && d0.includes("home") && d0.includes("calendar") && /Dock 에서 뺀 앱 2개/.test(label);
+      // 2) 더보기 창: 뺀 앱 두 줄(+ 잠긴 Psychology) → Obsidian 을 누르면 열리고, 타일에 '지금 여기'
+      await ap.click("#dock-more-btn"); await ap.waitForSelector("#dock-more-pop .dm-off", { timeout: 4000 }).catch(() => {});
+      const pop1 = await ap.evaluate(() => { const p = document.querySelector("#dock-more-pop"); return p && { off: [...p.querySelectorAll(".dm-off .dm-txt b")].map((b) => b.textContent).sort().join(), head: p.querySelector(".dm-head p")?.textContent || "", backs: p.querySelectorAll(".dm-off .dm-back[aria-label$='Dock 에 다시 두기']").length }; });
+      await shot("more", await ap.evaluate(() => { const a = document.querySelector("#dock-more-pop").getBoundingClientRect(), d = document.querySelector(".rail.dock").getBoundingClientRect(), x = Math.max(0, Math.min(a.left, d.left) - 8), y = Math.max(0, Math.min(a.top, d.top) - 8); return { x, y, width: Math.min(innerWidth, Math.max(a.right, d.right) + 8) - x, height: Math.min(innerHeight, Math.max(a.bottom, d.bottom) + 8) - y }; }));
+      await ap.locator("#dock-more-pop .dm-off .dm-app", { hasText: "Obsidian" }).click();
+      const opened = await until(() => ap.evaluate(() => location.hash.startsWith("#/brain") && !!document.querySelector("#main > .host-brain")), 8000);
+      const here1 = await ap.evaluate(() => ({ tile: document.querySelector("#dock-more-btn")?.getAttribute("aria-current") === "page", pop: !!document.querySelector("#dock-more-pop") }));
+      // 3) 다시 더보기 → Obsidian 'Dock 에 다시 두기' → Dock 에 바로 (지금 화면이라 그 아이콘에 점 · 타일 점은 꺼짐) · 창엔 CIM 만 · 초점은 남은 줄 · 계정에 ["cim"]
+      await ap.click("#dock-more-btn"); await ap.waitForSelector('#dock-more-pop .dm-back[data-k="brain"]', { timeout: 4000 }).catch(() => {});
+      await ap.click('#dock-more-pop .dm-back[data-k="brain"]');
+      const back = await until(() => ap.evaluate(() => [...document.querySelectorAll("#dock-list [data-nav]")].some((a) => a.dataset.nav === "brain") && { cur: document.querySelector('#dock-list [data-nav="brain"]')?.getAttribute("aria-current") === "page", tile: document.querySelector("#dock-more-btn")?.getAttribute("aria-current") || "", left: [...document.querySelectorAll("#dock-more-pop .dm-off .dm-txt b")].map((b) => b.textContent).join(), focus: document.activeElement?.dataset?.k || "" }), 4000);
+      const saved1 = await until(async () => JSON.stringify((await prefs()).data?.dock_hidden) === '["cim"]', 4000);
+      await ap.keyboard.press("Escape");
+      // 4) 설정 → 화면: 앱마다 스위치 (Home · Plan · 잠긴 Psychology · 관리자 전용 SVM 은 없음, 폰에서도 보여요) → CIM 켜기 · Newsletter 끄기 → Dock 이 바로
+      await ap.goto(BASE + "/#/settings/screen"); await ap.waitForSelector("#s-apps", { timeout: 10000 }).catch(() => {});
+      const sw0 = await ap.evaluate(() => ({ list: [...document.querySelectorAll("#s-apps input[id^='s-app-']")].map((i) => i.id.slice(6) + (i.checked ? "+" : "-")).join(), visible: !!document.querySelector("#s-apps")?.offsetParent, named: [...document.querySelectorAll("#s-apps input")].every((i) => i.getAttribute("role") === "switch" && (i.labels?.[0]?.textContent || "").trim().length > 0) }));
+      if (process.env.DOCK_APPS_SHOT) await ap.locator("#s-apps").screenshot({ path: process.env.DOCK_APPS_SHOT.replace(/(\.png)?$/, `-settings-${w < 861 ? "phone" : "desktop"}.png`) });
+      await ap.click("#s-app-cim"); await ap.click("#s-app-news");
+      const now2 = await until(async () => { const n = await navs(); return n.includes("cim") && !n.includes("news"); }, 3000);
+      const saved2 = await until(async () => JSON.stringify((await prefs()).data?.dock_hidden) === '["news"]', 4000);
+      // 5) 새로고침해도 그대로 (계정 값) · 키보드: 스위치에 초점 → Space 로 다시 켜기
+      await ap.reload(); await ap.waitForSelector("#s-apps", { timeout: 10000 }).catch(() => {});
+      const kept = await ap.evaluate(() => { const n = [...document.querySelectorAll("#dock-list [data-nav]")].map((a) => a.dataset.nav); return { cim: n.includes("cim"), news: n.includes("news"), swCim: !!document.querySelector("#s-app-cim")?.checked, swNews: !!document.querySelector("#s-app-news")?.checked }; });
+      await ap.focus("#s-app-news"); await ap.keyboard.press("Space");
+      const kb = await until(async () => (await navs()).includes("news"), 3000);
+      ok(first && pop1?.off === "CIM,Obsidian" && /Dock 에서 뺀 앱/.test(pop1.head) && pop1.backs === 2 && opened && here1.tile && !here1.pop && back && back.cur && !back.tile && back.left === "CIM" && back.focus === "cim" && saved1
+        && sw0.visible && sw0.named && /brain\+/.test(sw0.list) && /cim-/.test(sw0.list) && !/home|calendar|psy|svm/.test(sw0.list) && now2 && saved2 && kept.cim && !kept.news && kept.swCim && !kept.swNews && kb && !aerrs.length,
+        `${tv} · Dock 에 보일 앱 — 처음 CIM · Obsidian 없음 ${first} ("${label}") · 더보기 "${pop1?.off}" (다시 두기 ${pop1?.backs}) · 열기 ${opened} · 타일 지금 여기 ${here1.tile} · 다시 두기 → Dock ${!!back} (점 ${back?.cur} · 남은 "${back?.left}" · 초점 ${back?.focus}) · 저장 ${saved1} · 설정 ${sw0.list} (보임 ${sw0.visible} · 이름 ${sw0.named}) · 스위치 → Dock ${now2} · 저장 ${saved2} · 새로고침 ${JSON.stringify(kept)} · Space ${kb}${aerrs.length ? " — " + aerrs[0] : ""}`);
+    } catch (e) { ok(false, `${tv} · Dock 에 보일 앱 — ${String(e.message).split("\n")[0]}`); }
+    await ac?.close();
     });
     // ---------- ⑧-5 Dock 겹침 0 검사: 화면 높이 560 · 700 · 900 에서 마우스로 Dock 을 위→아래로 훑으며 매 걸음 아이콘끼리 · 이름표↔아이콘 겹침, 화면 밖으로 나감을 재요 ----------
     await sec("dock-overlap", async () => {

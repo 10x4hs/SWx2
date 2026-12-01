@@ -4,6 +4,7 @@
 //   en_rate    영어 읽기 속도 (1 · 0.8)      — 예전 "trio-en-rate"
 //   focus_min  집중 타이머 '직접' 분          — 예전 "focus-custom-min"
 //   ai_web     AI 웹 먼저 찾기 (true/false)   — 예전 "trio-ai-pick".web
+//   dock_hidden Dock 에서 뺀 앱 (nav 키 목록) — 값이 없으면 CIM · Obsidian 을 빼요 (dock-apps.js)
 // 화면(#/settings)과 각 앱의 고르기 칸이 같은 값(getPref · setPref)을 써요 → 어디서 바꿔도 같아요.
 // 첫 로그인 때 이 기기에 남은 옛 값을 한 번 올려요 (계정에 그 값이 아직 없을 때만) — 올린 뒤 옛 칸은 지워요.
 // 이 기기 사본 "trio-prefs:<id>" = 빠르게 그리려는 것 (+ 연결이 없을 때). 다른 기기와 겹치면(409) 서버 값 + 내가 바꾼 칸만 다시 보내요.

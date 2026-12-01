@@ -10,6 +10,7 @@ import { isOpen, NAV_FEATURE } from "./features.js";
 import { navHref, onDockClick } from "./dock-memory.js";
 import { initFolders, openSet, setOpen, fromDrop, folderItems, folderPick, folderMenu } from "./dock-folders.js";
 import { initDockMore, moreTile } from "./dock-more.js";
+import { isOffDock, KEEP } from "./dock-apps.js";
 
 // ctx · NAV · parseRoute · 지금 보는 화면(lastView)은 app.js 가 갖고 있어서 init 으로 받아요 (app.js 를 import 하면 순환이라서요)
 let ctx, NAV, parseRoute, getLastView;
@@ -17,11 +18,12 @@ let ctx, NAV, parseRoute, getLastView;
 export function initDock(deps) {
   ({ ctx, NAV, parseRoute, getLastView } = deps);
   initFolders({ ctx, save: saveDock });
-  initDockMore({ ctx, redraw: drawDock });
+  initDockMore({ ctx, redraw: drawDock, here: () => parseRoute().nav });
   setInterval(() => { if (ctx.me && document.visibilityState === "visible") refreshUnread(); }, 60_000);
   window.addEventListener("trio:changed", (e) => { if (e.detail?.kind === "room") refreshUnread(); });
   window.addEventListener("room-live", (e) => { if (e.detail?.from !== ctx.me?.id) refreshUnread(); }); // 새 메시지 → 배지 바로
   window.addEventListener("trio:changed", (e) => { if (e.detail?.kind === "pages") loadDockPages(); });
+  window.addEventListener("trio:prefs", (e) => { if (e.detail?.keys?.includes("dock_hidden")) drawDock(); }); // Dock 에 보일 앱 (dock-apps.js) — 설정 · 더보기 · 다른 기기
   document.addEventListener("contextmenu", (e) => { const a = e.target.closest("[data-page]"); if (a) pageMenu(e, a.dataset.page); const f = e.target.closest?.(".dock-fold-btn"); if (f) folderMenu(e, f.closest("[data-folder]").dataset.folder); });
   document.addEventListener("click", (e) => { const f = e.target.closest?.(".dock-fold-btn"); if (f) toggleFolder(f.closest("[data-folder]")); }); // 폴더: 누르면 펼치고 · 다시 누르면 접어요
   document.addEventListener("click", (e) => { const a = e.target.closest?.("a.rail-btn[data-nav]"); if (a) onDockClick(a); }, true); // 보던 곳으로 가는 길이면 스크롤도 같이
@@ -32,7 +34,7 @@ export function initDock(deps) {
 const navLive = () => NAV.filter((n) => (!n.until || kstDay() <= n.until) && (!n.when || n.when(ctx.me)));
 
 // 아이폰 Dock처럼 앱 아이콘만. 이름은 마우스를 올리면, 지금 화면은 옆에 점. data-dock = 순서를 기억하는 이름
-// 못 여는 앱(잠긴 기능)은 여기 안 와요 — '더보기' 타일 하나 뒤로 (dock-more.js)
+// 못 여는 앱(잠긴 기능)과 내가 Dock 에서 뺀 앱(dock-apps.js)은 여기 안 와요 — '더보기' 타일 하나 뒤로 (dock-more.js)
 const navItem = (n) => `<a class="rail-btn" href="${navHref(n, ymd(today()))}" data-nav="${n.key}" data-dock="nav:${n.key}" draggable="false" aria-label="${n.label}" data-tip="${n.label}">${n.img ? `<span class="app-ic ic-img ic-${n.key}"><img src="${n.img}" alt="" draggable="false" decoding="async"></span>` : appIcon(n.icon || n.key)}${n.badge ? `<span class="dock-ping" aria-hidden="true"></span><span class="dock-badge" id="${n.badge}" hidden></span>` : ""}</a>`;
 
 // ---------- Dock 배지: 대화방 안 읽은 개수 ----------
@@ -67,9 +69,10 @@ export function drawDock() {
   const el = $("#dock-list"); if (!el || !ctx.me) return;
   const cur = parseRoute();
   const pageItem = (p) => `<a class="rail-btn rail-page${p.mine ? "" : " shared"}" href="#/p/${p.id}" data-nav="p:${p.id}" data-page="${p.id}" data-dock="page:${p.id}" draggable="false" aria-label="${esc(p.title)}" data-tip="${esc(p.title)}${p.mine ? "" : ` · ${esc(ctx.user(p.user_id)?.display_name || "")}`}"><span class="app-ic ic-page">${pageIcon(p.icon)}</span></a>`;
-  const live = navLive(), canOpen = (n) => isOpen(ctx, NAV_FEATURE[n.key]);
-  const entries = [...live.filter(canOpen).map((n) => ({ key: "nav:" + n.key, html: navItem(n) })), ...dockPages.filter((p) => p.place !== "study" && !isHidden(p)).map((p) => ({ key: "page:" + p.id, html: pageItem(p) }))];
-  el.innerHTML = sortByOrder(withFolders(entries), ctx.me.dock_order).map((x) => x.html).join("") + moreTile(live.filter((n) => !canOpen(n)), cur.nav);
+  const live = navLive(), canOpen = (n) => isOpen(ctx, NAV_FEATURE[n.key]), off = live.filter((n) => canOpen(n) && isOffDock(n.key));
+  // 뺀 앱은 순서 · 폴더를 입히기 전에 걸러요 (숨긴 페이지처럼) — 폴더 안에 있었으면 그 폴더에서만 안 보이고, 다시 두면 그 폴더로
+  const entries = [...live.filter((n) => canOpen(n) && !off.includes(n)).map((n) => ({ key: "nav:" + n.key, html: navItem(n) })), ...dockPages.filter((p) => p.place !== "study" && !isHidden(p)).map((p) => ({ key: "page:" + p.id, html: pageItem(p) }))];
+  el.innerHTML = sortByOrder(withFolders(entries), ctx.me.dock_order).map((x) => x.html).join("") + moreTile(off, live.filter((n) => !canOpen(n)), cur.nav);
   $$("[data-nav]", el).forEach((a) => { if (a.dataset.nav === cur.nav) a.setAttribute("aria-current", "page"); });
   // 폴더 타일: 안 아이콘 4개까지 작게 (2x2). 접혀 있을 때 지금 화면이 안에 있으면 타일에 점 (CSS :has 라 화면을 옮겨도 따라가요)
   $$("[data-folder]", el).forEach((f) => {
@@ -94,8 +97,23 @@ function toggleFolder(f) {
   f.classList.toggle("open", on); f.querySelector(".dock-fold-btn").setAttribute("aria-expanded", String(on));
   setOpen(f.dataset.folder, on);
 }
+// 설정 → 화면 → 'Dock 에 보일 앱' 에 나올 앱: 지금 열 수 있는 앱 중 Home · Plan 빼고 (잠긴 앱은 이미 '더보기' · SVM 은 관리자에게만)
+export const offableApps = () => navLive().filter((n) => !KEEP.has(n.key) && isOpen(ctx, NAV_FEATURE[n.key]));
+// 끌어 놓으면 화면에 보이는 아이콘 순서만 와요 — 뺀 앱은 예전 순서의 자리(바로 앞 아이콘 뒤)를 그대로 지켜요. 다시 두면 원래 자리로
+//   순서를 저장한 적이 없으면 기본 순서(NAV)가 예전 순서예요 · 폴더 안에 있는 앱은 폴더가 기억하니 건너뛰어요
+function keepOffSlots(order, folders) {
+  const old = ctx.me.dock_order?.length ? ctx.me.dock_order : navLive().map((n) => "nav:" + n.key), out = [...order];
+  const inFolder = (k) => Object.values(folders || {}).some((f) => f.items.includes(k));
+  old.forEach((k, i) => {
+    if (out.includes(k) || !k.startsWith("nav:") || !isOffDock(k.slice(4)) || inFolder(k)) return;
+    const prev = old.slice(0, i).reverse().find((x) => out.includes(x));
+    out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, k);
+  });
+  return out;
+}
 // 저장 (끌어 놓기 · 폴더 메뉴): 화면부터 바꾸고, 실패하면 되돌려요
 export async function saveDock({ order, folders }) {
+  order = keepOffSlots(order, folders);
   const prev = [ctx.me.dock_order, ctx.me.dock_folders];
   ctx.me.dock_order = order; ctx.me.dock_folders = folders; drawDock();
   try { const r = await api.updateMe({ dock_order: order, dock_folders: folders }); ctx.me.dock_order = r.user.dock_order; ctx.me.dock_folders = r.user.dock_folders; }

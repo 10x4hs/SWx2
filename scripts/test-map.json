@@ -98,7 +98,7 @@
     "public/js/views/": { "smoke": [], "e2e": ["plan-multi", "plan-short", "plan-undo", "plan-copy", "study-tabs", "home-ring", "home-day", "plan-length"] },
     "public/js/ai-command.js": { "smoke": [], "e2e": ["ai-model"] },
     "public/js/ai-pick.js": { "smoke": [], "e2e": ["ai-model", "settings"] },
-    "public/js/prefs.js": { "smoke": ["admin"], "e2e": ["settings", "mba", "devflow"] },
+    "public/js/prefs.js": { "smoke": ["admin"], "e2e": ["settings", "mba", "devflow", "dock-apps"] },
     "public/js/status.js": { "smoke": [], "e2e": ["settings"] },
     "public/js/app.js": { "smoke": [], "e2e": ["study-tabs", "dock-order", "dock-hide", "dock-settings", "dock-scroll", "dock-overlap", "home-day", "svm", "psy"] },
     "public/js/api.js": { "smoke": [], "e2e": ["study-tabs", "psy"] },
@@ -106,10 +106,10 @@
     "public/js/ctxmenu.js": { "smoke": [], "e2e": ["note-menu", "obsidian", "auto-focus"] },
     "public/js/auto-focus.js": { "smoke": [], "e2e": ["auto-focus"] },
     "public/js/note-menu.js": { "smoke": ["note-menu"], "e2e": ["note-menu"] },
-    "public/js/views/settings.js": { "smoke": [], "e2e": ["dock-settings", "settings"] },
+    "public/js/views/settings.js": { "smoke": [], "e2e": ["dock-settings", "settings", "dock-apps"] },
     "public/js/customize.js": { "smoke": [], "e2e": ["dock-order", "theme"] },
     "public/js/diary.js": { "smoke": ["diary"], "e2e": ["diary-friends", "diary-undo"] },
-    "public/js/dock": { "smoke": [], "e2e": ["dock-order", "dock-hide", "dock-settings", "dock-scroll", "dock-overlap", "sw", "cim", "svm", "psy"] },
+    "public/js/dock": { "smoke": [], "e2e": ["dock-order", "dock-hide", "dock-settings", "dock-scroll", "dock-overlap", "dock-more", "dock-apps", "sw", "cim", "svm", "psy"] },
     "public/js/focus-timer.js": { "smoke": ["focus"], "e2e": ["island", "dock-scroll"] },
     "public/js/hidden-pages.js": { "smoke": [], "e2e": ["friend-pages"] },
     "public/js/home-pad.js": { "smoke": ["home"], "e2e": ["home-ring"] },
@@ -140,7 +140,7 @@
     "public/papers/": { "smoke": ["papers"], "e2e": ["papers"] },
     "public/english/": { "smoke": ["english"], "e2e": ["study-tabs"] },
     "public/css/": { "smoke": [], "e2e": ["study-tabs", "home-day", "theme"] },
-    "public/styles.css": { "smoke": [], "e2e": ["study-tabs", "home-day", "theme", "portrait"] },
+    "public/styles.css": { "smoke": [], "e2e": ["study-tabs", "home-day", "theme", "portrait", "dock-apps"] },
     "public/sw.js": { "smoke": [], "e2e": ["study-tabs"] },
 
     "scripts/smoke.mjs": { "smoke": ["*"], "e2e": [] },
@@ -153,7 +153,8 @@
     "scripts/e2e-island.mjs": { "smoke": [], "e2e": ["island"] },
     "scripts/e2e-notefiles.mjs": { "smoke": [], "e2e": ["note-files"] },
     "scripts/privacy-check.mjs": { "smoke": ["*"], "e2e": [] },
-    "scripts/add-user.mjs": { "smoke": ["admin"], "e2e": [] },
+    "scripts/add-user.mjs": { "smoke": ["admin"], "e2e": ["dock-apps", "lazy-load"] },
+    "scripts/e2e-lazy.mjs": { "smoke": [], "e2e": ["lazy-load"] },
     "scripts/mcp-token.mjs": { "smoke": ["mcp"], "e2e": [] }
   }
 }
