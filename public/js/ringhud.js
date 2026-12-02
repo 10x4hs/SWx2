@@ -20,7 +20,7 @@ const polar = (r, v) => { const a = v * 2 * Math.PI - Math.PI / 2; return [C + r
 const f2 = (x) => x.toFixed(2);
 
 export function gapText(it) {
-  if (!it.total) return it.key === "day" ? "시간표에 할 일을 넣으면 시계에 놓여요" : it.key === "check" ? "할 일을 적으면 우선순위 색 칸이 생겨요" : "목표를 세우면 칸이 생겨요";
+  if (!it.total) return ""; // 빈 줄 안내 글은 뺐어요 (2026-12-02)
   const d = pct(it.value) - pct(it.time);
   return d >= 0 ? `${d}%p 앞섬` : `${-d}%p 밀림`;
 }
@@ -113,5 +113,5 @@ export function ringHud(items, { wide = true, center = "", caption = "" } = {}) 
 export function ringRows(items, href) {
   return items.map((it, i) => `<a class="rh-li" href="${href(it.key)}" data-ring="${it.key}" style="--c:${it.color};--i:${i}">
     <i></i><span class="n">${esc(it.label)}</span><b${it.total ? "" : ' class="none"'}>${it.total ? pct(it.value) + "%" : "—"}</b>
-    <span class="s">${esc(it.detail || "")} · ${esc(gapText(it))}</span></a>`).join("");
+    <span class="s">${esc([it.detail, gapText(it)].filter(Boolean).join(" · "))}</span></a>`).join("");
 }
