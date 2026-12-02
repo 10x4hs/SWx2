@@ -127,7 +127,7 @@ export function mountMarks(article, { paper, mode = "page", secOf, listHost = nu
   }
   function paintList() {
     if (!listHost) return;
-    if (!marks.length) { listHost.innerHTML = `<p class="pp-hl-empty faint">본문 글자를 드래그하면 형광펜 · 메모를 남길 수 있어요. 나만 봐요.</p>`; return; }
+    if (!marks.length) { listHost.innerHTML = `<p class="pp-hl-empty faint">아직 형광펜 · 메모가 없어요 · 나만 봐요</p>`; return; }
     listHost.innerHTML = `<ul class="pp-hl-list">${marks.map((m) => `<li><button type="button" class="pp-hl-item" data-go="${esc(m.id)}" data-c="${esc(m.color)}">
       <span class="pp-hl-q">${esc(m.quote.length > 90 ? m.quote.slice(0, 90) + "…" : m.quote)}</span>
       ${m.memo ? `<span class="pp-hl-m">${esc(m.memo)}</span>` : ""}${m.found === false ? `<span class="faint pp-hl-lost">본문에서 못 찾았어요 (글이 바뀌었나 봐요)</span>` : ""}</button></li>`).join("")}</ul>`;
@@ -189,7 +189,7 @@ export function mountMarks(article, { paper, mode = "page", secOf, listHost = nu
         <span class="grow"></span><button type="button" class="pp-hlbar-btn danger" data-act="del">${icon.trash(13)} 지우기</button></div>
       <blockquote class="pp-hlpop-q">${esc(m.quote.length > 160 ? m.quote.slice(0, 160) + "…" : m.quote)}</blockquote>
       <textarea class="textarea pp-hlpop-memo" rows="3" maxlength="2000" placeholder="여기에 메모 — 왜 중요한지, 궁금한 점, 내 말로 다시 쓰기">${esc(m.memo)}</textarea>
-      <div class="pp-hlpop-foot"><span class="faint pp-hlpop-hint">창을 닫으면 저장돼요</span><span class="grow"></span>${onAsk ? `<button type="button" class="pp-hlbar-btn" data-act="ask">${icon.spark(13)} AI에게 묻기</button>` : ""}<button type="button" class="btn sm" data-act="close">완료</button></div>`;
+      <div class="pp-hlpop-foot"><span class="grow"></span>${onAsk ? `<button type="button" class="pp-hlbar-btn" data-act="ask">${icon.spark(13)} AI에게 묻기</button>` : ""}<button type="button" class="btn sm" data-act="close">완료</button></div>`;
     pop.dataset.id = m.id;
     place(pop, rect, true);
     const ta = $("textarea", pop);

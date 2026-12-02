@@ -32,7 +32,6 @@ export default {
   aspect: 380 / 580,
   aspectNarrow: 470 / 380,
   steps: STEPS.map((s) => s.cap),
-  hint: "마지막 단계에서 SLO 를 골라 보세요",
   mount(stage, f) {
     const nar = !!f.narrow, W = nar ? 380 : 580, H = nar ? 470 : 380;
     const s = svg(stage, W, H, "SLI, SLO, SLA 눈금과 30일 동안 남은 에러 버짓 그래프");

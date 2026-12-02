@@ -35,7 +35,7 @@ export function mount(root, ctx, r) {
       <span class="sv-crumb sv-mono" id="sv-crumb"></span>
       <span class="sv-grow"></span>
       <span class="sv-stats sv-mono" id="sv-stats" aria-live="polite"></span>
-      <label class="sv-find" id="sv-findbox"><span class="sv-vh">걸러 보기</span><input type="search" id="sv-q" placeholder="걸러 보기" autocomplete="off" spellcheck="false"><kbd class="sv-mono" aria-hidden="true">/</kbd></label>
+      <label class="sv-find" id="sv-findbox"><span class="sv-vh">걸러 보기</span><input type="search" id="sv-q" placeholder="걸러 보기" autocomplete="off" spellcheck="false"></label>
       <button type="button" class="sv-hbtn sv-mono sv-wide" id="sv-findbtn">/ 찾기</button>
       <button type="button" class="sv-hbtn sv-mono" id="sv-day" aria-pressed="${isDay()}">${isDay() ? "NIGHT" : "DAY"}</button>
     </header>

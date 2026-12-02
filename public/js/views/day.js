@@ -124,7 +124,7 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
     <!-- 그날 판은 AI 와 시간표만 (체크리스트 · 목표 · 점수 · 일기는 각자 페이지에서: #/checklist · #/goals · 홈 차트) -->
     <section class="cd-sec dp-tt" aria-labelledby="dp-tt-t">
       <div class="cd-sh"><h3 id="dp-tt-t">하루 계획표</h3><span class="row" style="gap:8px"><span class="faint" id="dp-tt-sum"></span><a class="faint dp-more" href="#/checklist/${day}">체크리스트 ›</a></span></div>
-      <p class="dp-hint">빈 시각을 누르면 바로 적을 수 있어요. 시각 · 길이는 1분 단위로 고쳐도 돼요. Enter 추가 · Esc 닫기.</p>
+      <p class="dp-hint" hidden></p>
       <div class="dp-allday" id="dp-allday" hidden></div>
       <div class="dp-scroll" id="dp-scroll"><div class="day-grid" id="dp-grid"></div></div>
       <div class="dp-selbar" id="dp-selbar" hidden></div>
@@ -333,7 +333,10 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
     el.classList.toggle("ro", ro());
     const u = ctx.users.find((x) => x.id === who);
     const hintEl = $(".dp-hint", el);
-    if (hintEl) hintEl.textContent = ro() ? (S.closed ? `${u?.display_name || "친구"} 님은 하루 계획표를 공개하지 않았어요 (비공개).` : `${u?.display_name || "친구"} 님의 하루 계획표예요 · 보기만 할 수 있어요.`) : phone() ? "빈 시각을 누르면 바로 적을 수 있어요. 계획을 꾹 누르면 메뉴가 나와요." : `빈 시각을 누르면 바로 적을 수 있어요. 시각 · 길이는 1분 단위로 고쳐도 돼요. Enter 추가 · Esc 닫기.${matchMedia("(hover: hover) and (pointer: fine)").matches && !phone() ? ` 계획에 마우스를 대고 ${MOD}C · 붙일 시각에 대고 ${MOD}V (Shift+클릭 여러 개 · ${MOD}A 전체).` : ""}`;
+    if (hintEl) { // 친구 계획표일 때만: 보기 전용 · 비공개 안내 (늘 떠 있던 사용법 글은 뺐어요 2026-12-02)
+      hintEl.textContent = ro() ? (S.closed ? `${u?.display_name || "친구"} 님은 하루 계획표를 공개하지 않았어요 (비공개).` : `${u?.display_name || "친구"} 님의 하루 계획표예요 · 보기만 할 수 있어요.`) : "";
+      hintEl.hidden = !ro();
+    }
     if (ro()) { S.editSlot = null; S.editId = null; }
     const sheet = phone();
     const fa = document.activeElement, focusName = fa?.closest?.("[data-slot-form]") ? fa.name : null; // 다시 그린 뒤에도 쓰던 칸에 커서

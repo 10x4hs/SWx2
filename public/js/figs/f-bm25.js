@@ -51,10 +51,8 @@ export default {
   aspect: GW.H / GW.W,
   aspectNarrow: GN.H / GN.W,
   steps: (o) => stepsFor(o.mode).map((s) => s.cap),
-  hint: "아래 tf 점을 끌어 보세요",
   mount(stage, f) {
     const mode = f.opts.mode === "tfidf" ? "tfidf" : "bm25", STEPS = stepsFor(mode), LAST = STEPS.length - 1, FREE = !!STEPS[LAST].free;
-    if (!FREE) f.figure?.querySelector(".fig-hint")?.remove(); // tfidf 모드는 끌 것이 없어요
     const NAR = !!f.narrow, { W, H, X0, X1, Y0, Y1 } = NAR ? GN : GW;
     const xOf = (tf) => X0 + (tf / TMAX) * (X1 - X0), yOf = (v) => Y0 - (v / SMAX) * (Y0 - Y1);
     const labOf = (c) => (NAR ? SHORT[c.label] || c.label : c.label);

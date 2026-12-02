@@ -66,7 +66,7 @@ export function mountStudy(host, r) {
   function gallery() {
     cur = null;
     const keyOf = {}; Object.entries(NOTES.FIGS).forEach(([k, f]) => (keyOf[f] = k));
-    host.innerHTML = `<div class="c-list"><div class="c-shead"><a class="c-ghost press" href="#/cim/study">← 공부</a><span></span></div><h1>그림 모아 보기</h1><p class="c-lead">변화 자체가 개념인 것만 골랐어요. ‹ › 로 한 단계씩, 슬라이더로 직접 바꿔 보세요.</p>
+    host.innerHTML = `<div class="c-list"><div class="c-shead"><a class="c-ghost press" href="#/cim/study">← 공부</a><span></span></div><h1>그림 모아 보기</h1>
       <ol class="c-figs">${Object.entries(FIGS).map(([k, f], i) => { const key = keyOf[k], [ch, n] = key ? key.split("-") : [f.ch, ""]; return `<li id="fig-${k}"><div class="gh"><span class="num">${k === "re" ? "계산기" : "그림 " + pad2(i + 1)} · ${esc(chName(f.ch))}</span>${key ? `<a class="c-link" href="#/cim/study/${ch}/${n}">카드로</a>` : ""}</div><h2>${esc(f.t)}</h2><div data-fig="${k}"></div></li>`; }).join("")}</ol></div>`;
     mountFigs(host);
     setAi({ kind: "general", topic: "그림 모아 보기" });

@@ -123,14 +123,12 @@ export function mountCbt(host, no) {
             ${shown ? `<div class="cb-ex ${r.picks[i] === q.a ? "ok" : "bad"}"><b>${r.picks[i] === q.a ? "정답이에요" : `오답 · 정답은 ${q.a + 1}번`}</b><p>${esc(q.x || "")}</p></div>` : ""}
             <div class="cb-foot">
               <div class="cb-nav"><button type="button" class="c-btn press" data-mv="-1" ${i ? "" : "disabled"}>← 이전</button><button type="button" class="c-btn press cb-flag${fl ? " on" : ""}" id="cb-flag" aria-pressed="${fl}">${fl ? "★ 표시됨" : "☆ 표시"}</button><button type="button" class="c-btn press" data-mv="1" ${i < 99 ? "" : "disabled"}>다음 →</button></div>
-              <p class="cb-keys"><kbd>1</kbd>–<kbd>4</kbd> 고르기 · <kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>F</kbd> 표시 · <kbd>B</kbd> 번호판</p>
             </div>
           </div>
         </div>
         <div class="cb-scrim" data-sheet-close></div>
         <aside class="cb-side" aria-label="문항 번호판">
           <div class="cb-legend num"><span><i class="a"></i>답함 ${n}</span><span><i></i>안 답함 ${100 - n}</span><span><i class="f"></i>표시 ${nf}</span></div>
-          <div class="cb-legend num cb-legend2"><span><i class="h"></i>어려운 단원</span><span><b class="cb-skip">✓</b>시간 없으면 넘겨도 돼요</span></div>
           ${[1, 2, 3].map((sj) => { const [a, b] = RANGE[sj], cut = Math.ceil(SUBJ[sj].q * 0.4);
             const rows = [...new Set(r.ids.slice(a, b).map(chOf))].sort((x, y) => CH[x].c - CH[y].c);
             return `<div class="cm-grp"><span class="k">${esc(SUBJ[sj].n)} · ${SUBJ[sj].q}문항 · 과락 ${cut}개</span>${rows.map((c) => {

@@ -20,7 +20,6 @@ export default {
   aspect: 380 / 580,
   aspectNarrow: 384 / 380,
   steps: (o) => STEPS(WORDS[o.mode] || WORDS.data).map((s) => s.cap),
-  hint: "점 = 앱이 컬럼을 읽고 쓰는 요청",
   mount(stage, f) {
     const words = WORDS[f.opts.mode] || WORDS.data, SP = STEPS(words);
     const nar = !!f.narrow, W = nar ? 380 : 580, H = nar ? 384 : 380;

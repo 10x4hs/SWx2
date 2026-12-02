@@ -61,7 +61,6 @@ function stepsFor() {
 export default {
   aspect: H / W,
   steps: () => stepsFor().map((s) => s.cap),
-  hint: "아래 다이얼을 움직여 보세요",
   mount(stage, f) {
     const STEPS = stepsFor(), LAST = STEPS.length - 1, { pts, q } = data();
     const s = svg(stage, W, H, "같은 점들에 사후 필터와 사전 필터를 걸어 결과 개수와 거리 계산 수를 비교하는 그림");

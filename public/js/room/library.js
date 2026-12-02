@@ -76,7 +76,7 @@ export function mountLibrary(el, env) {
     el.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.kind === S.kind)));
     if (!S.loaded) return;
     grid.innerHTML = arr.length ? arr.map(cardHTML).join("")
-      : `<div class="rm-empty"><p><b>${S.items.length ? "찾는 게 없어요." : "창고가 비어 있어요."}</b><br>${S.items.length ? "다른 말로 찾아보거나 종류를 바꿔 보세요." : "위 칸에 URL 이나 책 제목을 넣어 첫 항목을 만들어 보세요."}</p></div>`;
+      : `<div class="rm-empty"><p><b>${S.items.length ? "찾는 게 없어요." : "창고가 비어 있어요."}</b></p></div>`;
     if (S.pendingFocus) { const id = S.pendingFocus; S.pendingFocus = null; focusItem(id); }
   }
   function focusItem(id) {

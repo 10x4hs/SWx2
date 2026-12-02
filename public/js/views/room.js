@@ -62,7 +62,6 @@ export function mount(root, ctx, r) {
       ? (helpRooms.length ? `<p class="rm-group">문의</p>` : "") + helpRooms.map((h) => `<a class="rm-room${roomId === h.room ? " on" : ""}" href="#/room/help/${encodeURIComponent(h.user.id)}" data-room="${esc(h.room)}" ${roomId === h.room ? 'aria-current="true"' : ""}>${avatar(h.user, "sm")}<span class="rm-room-n">${esc(h.user.display_name || h.user.username)} <small class="faint">문의</small></span>${badge(Number(unreadMap[h.room]) || 0)}</a>`).join("")
       : `<a class="rm-room rm-help${roomId === myHelp ? " on" : ""}" href="#/room/help" data-room="${myHelp}" ${roomId === myHelp ? 'aria-current="true"' : ""}><span class="rm-room-av help" aria-hidden="true">✦</span><span class="rm-room-n">SWx2 관리자 <small class="faint">HSK · GYK</small></span>${badge(Number(unreadMap[myHelp]) || 0)}</a>`;
     roomsEl.innerHTML = isAdmin ? all + dms + help : help + all + dms;
-    if (!all && !dms && !isAdmin) roomsEl.insertAdjacentHTML("beforeend", `<p class="faint rm-none">팀이 생기면 팀 대화방도 여기에 보여요. 프로필 메뉴 → <b>팀</b>에서 만들거나 초대 코드로 들어가요.</p>`);
   }
   // 관리자가 아직 글이 없는 문의방을 열면(관리자 화면 ⋯ → 메시지 보내기) 목록 맨 위에 넣어 둬요 — 글을 쓰면 서버 목록에도 들어가요
   const keepHelp = (room, u) => { if (u && !helpRooms.some((h) => h.room === room)) helpRooms = [{ room, last_at: Date.now(), user: u }, ...helpRooms]; };

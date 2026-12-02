@@ -62,7 +62,6 @@ export default {
   aspect: 330 / 580,
   aspectNarrow: 452 / 380,
   steps: (o) => (TXT[o.mode] || TXT.company).steps,
-  hint: "마지막 단계에서 인원을 바꿔 보세요",
   mount(stage, f) {
     const T = TXT[f.opts.mode] || TXT.company;
     const nar = !!f.narrow;

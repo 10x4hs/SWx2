@@ -25,7 +25,6 @@ export default {
   aspect: 360 / 600,
   aspectNarrow: 300 / 380,
   steps: STEPS.map((s) => s.cap),
-  hint: "마지막 단계에서 주황 화살표 끝을 끌어 보세요",
   mount(stage, f) {
     const nar = !!f.narrow;
     // 좌표 → 판: 넓으면 1칸 = 82, 좁으면 1칸 = 64 (같은 범위를 더 크게)

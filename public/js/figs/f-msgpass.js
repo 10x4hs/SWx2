@@ -55,7 +55,6 @@ export default {
   aspect: H / 600,
   aspectNarrow: H / 380,
   steps: (o) => (o.mode === "gcn" ? STEPS_GCN : STEPS_MP),
-  hint: "한 단계씩 넘겨 보세요",
   mount(stage, f) {
     return f.opts.mode === "gcn" ? mountGcn(stage, f) : mountMp(stage, f);
   },

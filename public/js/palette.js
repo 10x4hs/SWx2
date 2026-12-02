@@ -26,7 +26,6 @@ export function openPalette() {
     <div class="palette" role="dialog" aria-modal="true" aria-label="검색과 명령">
       <input id="pal-input" placeholder="노트, 계획, 명령 검색… 없으면 새 노트로 만들어요" autocomplete="off" aria-controls="pal-list">
       <ul id="pal-list" role="listbox"></ul>
-      <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> 이동</span><span><kbd>Enter</kbd> 열기</span><span><kbd>Esc</kbd> 닫기</span></div>
     </div>`;
   document.body.appendChild(back);
   const input = $("#pal-input", back), list = $("#pal-list", back);

@@ -89,12 +89,6 @@ export function mount(root, ctx, r) {
         <section class="cal-month" aria-label="한 달 달력">
           <div class="cal-dows" aria-hidden="true">${DOW.map((d, i) => `<span class="${i === 5 ? "sat" : i === 6 ? "sun" : ""}">${d}</span>`).join("")}</div>
           <div class="cal-grid" id="cal-grid" role="grid"></div>
-          <div class="cal-legend">
-            <span><i class="lg-todo"></i>할 일</span>
-            <span><i class="lg-done"></i>끝낸 일</span>
-            <span>${icon.diary(12)}일기 쓴 날</span>
-            <span><i class="lg-bar"></i>공부 시간 (집중 + 영어, 3시간이면 꽉)</span>
-          </div>
         </section>
       </div>`;
     loadMonth();
@@ -130,7 +124,7 @@ export function mount(root, ctx, r) {
     const inMonth = Object.entries(days).filter(([k]) => k.startsWith(`${y}-${pad(mo + 1)}`)).map(([, v]) => v);
     const total = inMonth.reduce((a, v) => a + v.total, 0), done = inMonth.reduce((a, v) => a + v.done, 0);
     const diaryN = inMonth.filter((v) => v.diary || v.mood).length, mins = inMonth.reduce((a, v) => a + studyMins(v), 0);
-    $("#cal-sub", root).textContent = [total ? `할 일 ${done}/${total} 끝냄` : "아직 할 일이 없어요 — 날짜를 누르고 적어 보세요", diaryN ? `일기 ${diaryN}일` : "", mins ? `공부 ${hm(mins)}` : ""].filter(Boolean).join(" · ");
+    $("#cal-sub", root).textContent = [total ? `할 일 ${done}/${total} 끝냄` : "아직 할 일이 없어요", diaryN ? `일기 ${diaryN}일` : "", mins ? `공부 ${hm(mins)}` : ""].filter(Boolean).join(" · ");
   }
   async function loadMonth() {
     const my = ++monthReq, start = gridStart(month), end = addDays(start, 41);
@@ -166,12 +160,7 @@ export function mount(root, ctx, r) {
           <span class="faint" id="cy-stats"></span>
         </div>
         <div class="grass-scroll"><div class="grass" id="grass"></div></div>
-        <div class="grass-legend">${tab === "rec"
-          ? `<span><i></i>기록 없음</span><span>점수 낮음 <i class="on l1"></i><i class="on l2"></i><i class="on l3"></i><i class="on l4"></i> 높음</span><span><i class="today"></i>오늘</span>`
-          : `<span><i></i>안 쓴 날</span><span>적게 <i class="on l1"></i><i class="on l2"></i><i class="on l3"></i><i class="on l4"></i> 많이</span><span><i class="today"></i>오늘</span>`}</div>
-        <p class="cy-note">${icon.lock(13)} 칸을 누르면 그날 ${tab === "rec" ? "페이지" : "일기"}로 가요. ${tab === "rec"
-          ? "하루 기록은 그날 계획과 실행을 얼려 둔 사본이에요. 자정이 지나면 자동으로 저장돼요."
-          : "일기는 나만 볼 수 있어요. 다른 두 사람에게도, AI에게도 보내지 않아요."}</p>
+        ${tab === "rec" ? "" : `<p class="cy-note">${icon.lock(13)} 일기는 나만 볼 수 있어요. 다른 두 사람에게도, AI에게도 보내지 않아요.</p>`}
       </section>`;
     $("#cal-sub", root).textContent = "";
 
@@ -206,7 +195,6 @@ export function mount(root, ctx, r) {
       const txt = !written.size ? (tab === "rec" ? "아직 저장한 날이 없어요" : "아직 쓴 날이 없어요")
         : `${year}년 ${written.size}일 ${tab === "rec" ? "저장" : "씀"}${streak > 1 && year === t.getFullYear() ? ` · 연속 ${streak}일` : ""}`;
       $("#cy-stats", root).textContent = txt;
-      $("#cal-sub", root).textContent = tab === "rec" ? "하루 기록 잔디 — 점수만큼 진해져요" : "일기 잔디 — 많이 쓴 날일수록 진해져요";
     }
     async function load() {
       try {

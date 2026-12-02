@@ -14,7 +14,6 @@ export function mountPrompts(el, { data, go }) {
   el.innerHTML = `
     <section class="panel" aria-labelledby="en-ai-t">
       <div class="panel-head"><h2 class="h2" id="en-ai-t">AI와 영어로 대화하기</h2>${sid ? `<span class="faint">지금 단계 · ${esc(pos.sprint.id)} ${esc(pos.sprint.name || "")}</span>` : ""}</div>
-      <div class="banner en-voice-note"><p>음성으로 하려면 휴대폰 AI 앱의 <b>음성 모드</b>를 권장해요. 여기서는 프롬프트를 복사하거나 AI 튜터에서 글로 바로 시작할 수 있어요.</p></div>
       ${list.length ? `<div class="en-prompts">${list.map((p) => `
         <article class="en-prompt${p.now ? " now" : ""}">
           <header>

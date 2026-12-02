@@ -284,7 +284,6 @@ function sqSteps() {
 function mountSQ(stage, f) {
   const STEPS = sqSteps(), NAR = !!f.narrow;
   let gen = 0;
-  f.figure?.querySelector(".fig-hint")?.remove(); // 이 모드에는 끌 것이 없어요 (안내 글은 그림 파일마다 하나라서 여기서 지워요)
   // 판 배치: 넓으면 막대 오른쪽에 확대 창 · 좁으면(폰) 막대 아래에 확대 창(또는 비트 줄), 그 아래 768차원 크기
   const S = NAR
     ? { W: WN, H: HN, BX: [96, 160, 224, 288], BW: 44, Y0: 130, SC: 140, zl: [70, 330], zx: 64,
@@ -444,7 +443,6 @@ function ivfpqSteps() {
 function mountIVFPQ(stage, f) {
   const STEPS = ivfpqSteps(), D = ivData(), NAR = !!f.narrow;
   let gen = 0;
-  f.figure?.querySelector(".fig-hint")?.remove(); // 이 모드에는 끌 것이 없어요
   // 판 배치: 넓으면 위에 숫자 세 줄(벡터 − 칸 중심 = 잔차) + 칸 4개 한 줄 · 좁으면(폰) 칸 2 × 2, 칸마다 위에 세 줄
   const L = NAR
     ? { W: WN, H: HN, ps: 110, kr: 48, kz: 96, px: (j) => 37 + (j % 2) * 176, py: (j) => 54 + (j >> 1) * 200, codeY: (j) => 54 + (j >> 1) * 200 + 116,
@@ -569,6 +567,5 @@ export default {
   aspect: H / W,
   aspectNarrow: HN / WN, // 좁은 칸(폰): 칸 2 × 2 · 확대 창은 막대 아래 — 세 모드 모두 같은 판 크기
   steps: (o) => (o.mode === "sq" ? sqSteps() : o.mode === "ivfpq" ? ivfpqSteps() : pqSteps()).map((s) => s.cap),
-  hint: "파란 점을 끌어 보세요",
   mount(stage, f) { return f.opts.mode === "sq" ? mountSQ(stage, f) : f.opts.mode === "ivfpq" ? mountIVFPQ(stage, f) : mountPQ(stage, f); },
 };

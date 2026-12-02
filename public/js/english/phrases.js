@@ -18,7 +18,6 @@ export function mountPhrases(el) {
         <label><span>덩어리 (외울 부분)</span><input class="input" name="chunk" maxlength="120" placeholder="예: kind of hard to say" lang="en"></label>
         <button class="btn accent" type="submit">${icon.plus(14)}넣기</button>
       </form>
-      <p class="en-help">옵시디언과 맞추려면 <code>npm run english:sync</code> 를 돌려요.</p>
     </section>
     <section class="panel" aria-labelledby="en-phl-t">
       <div class="panel-head"><h2 class="h2" id="en-phl-t">모은 표현</h2><span class="faint" id="en-ph-n"></span></div>

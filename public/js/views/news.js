@@ -186,7 +186,7 @@ export function mount(root, ctx, r) {
             <span><b>${r.streak ? "🔥" + r.streak : "0"}</b><small>streak</small></span>
             <span><b>${r.best}</b><small>best day</small></span>
             <span><b>${r.total}</b><small>all time</small></span>
-          </span></li>`).join("") || `<li class="gn-soft">No reads yet. Open a story to get on the board.</li>`}</ol>
+          </span></li>`).join("") || `<li class="gn-soft">No reads yet.</li>`}</ol>
         <p class="gn-lab">Your daily goal</p>
         ${quotaCtl(" gn-quota-n-l")}
         <div id="gn-usage"></div>
@@ -286,7 +286,7 @@ export function mount(root, ctx, r) {
       <div class="gn-world">
         <div class="gn-globe-box">
           <div class="gn-globe"><canvas id="gn-globe" aria-label="Globe of countries in the news. Drag to rotate, tap a country."></canvas><i class="gn-corner a"></i><i class="gn-corner b"></i></div>
-          <p class="gn-coord"><span>LAT <b id="gn-lat"></b></span><span>LON <b id="gn-lon"></b></span><span>Drag to rotate · tap a country</span></p>
+          <p class="gn-coord"><span>LAT <b id="gn-lat"></b></span><span>LON <b id="gn-lon"></b></span></p>
         </div>
         <div class="gn-country" id="gn-country"></div>
       </div>
@@ -330,7 +330,7 @@ export function mount(root, ctx, r) {
     const ask = () => { if (!raf) raf = requestAnimationFrame(paint); };
     const showCountry = () => {
       const box = page.querySelector("#gn-country"), its = (by.get(worldSel) || []).slice().sort((a, b) => b.published_at - a.published_at);
-      box.innerHTML = worldSel ? `<p class="gn-lab">Selected</p><h2 class="gn-cn">${esc(countryKo(worldSel))}</h2><p class="gn-lab">${worldSel} · ${its.length} stories</p><ul class="gn-list gn-list-tight">${its.map((it) => row(it)).join("")}</ul>` : `<p class="gn-soft">Tap a country.</p>`;
+      box.innerHTML = worldSel ? `<p class="gn-lab">Selected</p><h2 class="gn-cn">${esc(countryKo(worldSel))}</h2><p class="gn-lab">${worldSel} · ${its.length} stories</p><ul class="gn-list gn-list-tight">${its.map((it) => row(it)).join("")}</ul>` : `<p class="gn-soft">No country selected.</p>`;
       page.querySelectorAll("#gn-ranks [data-cc]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cc === worldSel));
       list = its.map((it) => it.id);
     };
@@ -619,7 +619,7 @@ export function mount(root, ctx, r) {
     page.innerHTML = head + `<div class="gn-feed">
       <p class="gn-lab gn-talk-sub">${its.length} ${libKind === "read" ? "stories you marked as read" : "starred stories"} · grouped by the day you ${libKind === "read" ? "read" : "starred"} them</p>
       ${its.length ? [...groups].map(([day, g]) => `<h2 class="gn-sec-h">${day === kstDay() ? "Today" : dayKo(day)} <small>${g.length}</small></h2><ul class="gn-list">${g.map((it) => row(it)).join("")}</ul>`).join("")
-        : `<p class="gn-empty">${libKind === "read" ? "Nothing here yet. Tap ✓ on a story when you've finished it." : "Nothing here yet. Tap ★ on a story to keep it here."}</p>`}
+        : `<p class="gn-empty">Nothing here yet.</p>`}
     </div>`;
   }
 

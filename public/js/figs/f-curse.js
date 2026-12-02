@@ -52,7 +52,6 @@ export default {
   aspect: 0.6,
   aspectNarrow: 0.92,
   steps: () => captions(),
-  hint: "아래에서 차원을 골라 보세요",
   mount(stage, f) {
     const nar = !!f.narrow;
     const W = nar ? 380 : 560, H = nar ? 350 : 336;

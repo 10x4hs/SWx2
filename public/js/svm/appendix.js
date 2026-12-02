@@ -32,7 +32,7 @@ function glossary(q, sel) {
 
 function videos(q) {
   const D = data(), list = D.videos.filter((v) => !q || [v.title, v.channel, v.about, v.year].join(" ").toLowerCase().includes(q));
-  return head(`영상 ${D.videos.length}`, "영상", "인터뷰 · 강연 · 해설. 누르면 이 자리에서 재생돼요.") + `<div class="sv-vgrid">${list.map((v) => `<div class="sv-vitem">${videoCard(v)}${(v.essays || []).length ? `<p class="sv-chs">${v.essays.map((id) => D.E.get(id)).filter(Boolean).map(chLink).join("")}</p>` : ""}</div>`).join("") || `<p class="sv-empty">맞는 영상이 없어요.</p>`}</div>`;
+  return head(`영상 ${D.videos.length}`, "영상", "인터뷰 · 강연 · 해설") + `<div class="sv-vgrid">${list.map((v) => `<div class="sv-vitem">${videoCard(v)}${(v.essays || []).length ? `<p class="sv-chs">${v.essays.map((id) => D.E.get(id)).filter(Boolean).map(chLink).join("")}</p>` : ""}</div>`).join("") || `<p class="sv-empty">맞는 영상이 없어요.</p>`}</div>`;
 }
 
 // 더 읽을 거리: 야빈의 다른 글 · 뿌리(그가 읽은 책) · 계보(실리콘밸리 쪽) · 해설 · 비판 · 보도 (글쓴이가 인물 id 가 아니면 이름 그대로)
@@ -42,7 +42,7 @@ function more(q) {
   const kindOf = (a) => { const p = D.P.get(a); return a === "yarvin" ? "yarvin" : p?.lineage === 1 ? "root" : p?.lineage >= 3 ? "sv" : "etc"; };
   const groups = new Map(GROUP.map(([k]) => [k, []]));
   for (const m of list) groups.get(kindOf(m.author)).push(m);
-  return head(`더 읽을 거리 ${D.more.length}`, "더 읽을 거리", `핵심 ${D.essays.length}장 밖에서. 누르면 원문 사이트가 새 탭에서 열려요.`) + (GROUP.filter(([k]) => groups.get(k).length).map(([k, label]) => `<h2 class="sv-grp sv-mono">${esc(label)} · ${groups.get(k).length}</h2>${groups.get(k).sort((a, b) => (a.year || 0) - (b.year || 0)).map((m) => `<a class="sv-more" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">
+  return head(`더 읽을 거리 ${D.more.length}`, "더 읽을 거리", `핵심 ${D.essays.length}장 밖에서`) + (GROUP.filter(([k]) => groups.get(k).length).map(([k, label]) => `<h2 class="sv-grp sv-mono">${esc(label)} · ${groups.get(k).length}</h2>${groups.get(k).sort((a, b) => (a.year || 0) - (b.year || 0)).map((m) => `<a class="sv-more" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">
       <span class="sv-mono sv-yr">${esc(m.year || "")}</span><span class="sv-ti"><b>${esc(m.title)} ↗</b><small>${esc(m.ko || "")}${k !== "yarvin" && m.author ? ` · ${esc(personName(m.author))}` : ""}${m.venue ? ` · ${esc(m.venue)}` : ""}</small></span></a>`).join("")}`).join("") || `<p class="sv-empty">맞는 글이 없어요.</p>`);
 }
 

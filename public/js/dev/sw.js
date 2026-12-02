@@ -56,7 +56,7 @@ export function mountSw(host, ctx) {
     stop3d();
     if (asList) { host.classList.remove("dv-deep"); host.innerHTML = top() + listHtml(); return; }
     host.classList.add("dv-deep");
-    host.innerHTML = `${top()}<div class="dp" data-kind="books"><section class="dp-panel" aria-live="polite"></section><p class="dp-hint" aria-hidden="true">휠 · 스와이프 · ↑↓ 로 다음 책</p></div>`;
+    host.innerHTML = `${top()}<div class="dp" data-kind="books"><section class="dp-panel" aria-live="polite"></section></div>`;
     const stage = host.querySelector(".dp");
     unfit = fitStage(stage);
     let start = 0; try { start = Math.min(LIST.length - 1, Number(sessionStorage.getItem(POS)) || 0); } catch {}

@@ -34,7 +34,6 @@ export function mountToday(el, { data, day: initDay }) {
           </div>
           <div class="en-chart" id="en-ring"></div>
           <div class="en-rows" id="en-rows"></div>
-          <p class="en-help">스톱워치로 재거나 +5 · +10 을 누르거나 분을 직접 적어요. 소리와 말하기는 <b>입 연 시간</b>으로 따로 세요.</p>
         </section>
         <section class="panel" aria-labelledby="en-check-t">
           <div class="panel-head"><h2 class="h2" id="en-check-t">하루 점검</h2></div>
@@ -58,7 +57,6 @@ export function mountToday(el, { data, day: initDay }) {
             <input class="input" name="en" maxlength="300" placeholder="영어로는? (몰라도 비워 둬요)" lang="en">
             <button class="btn accent" type="submit">${icon.plus(14)}넣기</button>
           </form>
-          <p class="en-help">말하다 막힌 표현을 적어 두면 연습 탭의 <b>내가 막힌 표현</b> 카드가 돼요.</p>
         </section>
       </div>
     </div>`;
@@ -130,8 +128,7 @@ export function mountToday(el, { data, day: initDay }) {
         ${list.length ? `
           <div class="panel-head en-sh"><h3>${esc(task.sentences_label || "오늘의 생존 문장")}</h3>
             <div class="row">${canSpeak() ? `<button class="btn ghost sm" type="button" data-playall>${icon.play(12)}모두 듣기</button>` : ""}<a class="btn ghost sm" href="#/english/practice/today">카드로 외우기</a></div></div>
-          <ol class="en-sents">${list.map((s) => sentLi(s)).join("")}</ol>
-          <p class="en-help">답 가리고 먼저 떠올린다 — 한국어를 보고 영어를 입으로 먼저 말해 본 뒤 들어 봐요.</p>` : ""}
+          <ol class="en-sents">${list.map((s) => sentLi(s)).join("")}</ol>` : ""}
         ${noteHtml}`;
     } else {
       const pats = Array.isArray(task.patterns)

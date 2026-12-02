@@ -48,7 +48,7 @@ export function mountPractice(el, { data, deck: startDeck }) {
     const ds = decks();
     el.innerHTML = `
       <section class="panel" aria-labelledby="en-decks-t">
-        <div class="panel-head"><h2 class="h2" id="en-decks-t">카드로 떠올리기</h2><span class="faint en-status">${S.failed ? "복습 기록을 못 불러왔어요 · 모든 카드를 새 카드로 보여줘요" : S.loaded ? "답 가리고 먼저 떠올린다" : "복습 기록 불러오는 중…"}</span></div>
+        <div class="panel-head"><h2 class="h2" id="en-decks-t">카드로 떠올리기</h2><span class="faint en-status">${S.failed ? "복습 기록을 못 불러왔어요 · 모든 카드를 새 카드로 보여줘요" : S.loaded ? "" : "복습 기록 불러오는 중…"}</span></div>
         <div class="en-decks">${ds.map((d) => {
           const due = dueOf(d.cards).length, n = d.cards.length;
           return `<button type="button" class="en-deck" data-deck="${d.key}" ${n ? "" : "disabled"}>
@@ -57,7 +57,6 @@ export function mountPractice(el, { data, deck: startDeck }) {
             ${n ? `<span class="due${due ? "" : " none"}">${due ? `복습할 카드 ${due}` : "오늘 복습 끝"}</span>` : ""}
           </button>`;
         }).join("")}</div>
-        <p class="en-help">카드를 누르면 복습할 카드부터 최대 ${MAX}장. 다 끝낸 묶음은 섞어서 다시 볼 수 있어요. 키보드: <kbd>Space</kbd> 영어 보기 · <kbd>1</kbd> 몰랐어요 · <kbd>2</kbd> 알았어요</p>
       </section>
       <section class="panel en-talk" id="en-talk" aria-labelledby="en-talk-t"></section>`;
     drawTalk();
@@ -100,7 +99,7 @@ export function mountPractice(el, { data, deck: startDeck }) {
                 ${canListen() && (c.target || c.say) ? `<button class="btn ghost sm" type="button" data-listen aria-pressed="${s.listening}">${s.listening ? `<span class="stop-sq"></span>멈추기` : `${micIcon(15)}따라 말하기`}</button>` : ""}
               </div>
               ${s.said != null ? `<p class="en-said"><span>들린 말</span><b lang="en">${esc(s.said || "…")}</b>${!s.listening && s.said ? `<em>맞은 단어 ${overlap(c.target || c.say, s.said)}%</em>` : ""}</p>` : ""}
-            </div>` : `<p class="en-hint">먼저 입으로 말해 보세요. 그다음 영어를 확인해요.</p>`}
+            </div>` : ""}
           <p class="meta">${esc(meta)}</p>
         </div>
         <div class="en-fc-act">${s.shown
@@ -169,8 +168,7 @@ export function mountPractice(el, { data, deck: startDeck }) {
           <span class="who">${esc(l.who)}</span>
           <div class="tx"><b lang="en" tabindex="0">${esc(l.en)}</b><span>${esc(l.ko)}</span></div>
           ${canSpeak() ? `<button class="icon-btn sm" type="button" data-sayline="${i}" aria-label="이 줄 듣기">${speakerIcon()}</button>` : ""}
-        </li>`).join("")}</ol>
-      <p class="en-help">${S.hideA ? "내 줄은 한국어만 보여요. 먼저 영어로 말해 보고, 줄을 누르면 영어가 보여요." : t.kind === "dialog" ? "B(상대) 줄을 듣고, A(나) 줄을 소리 내어 따라 해요." : "한 줄씩 듣고 소리 내어 따라 해요."}</p>`;
+        </li>`).join("")}</ol>`;
   }
   async function playTalk() {
     if (S.talkPlaying) { S.talkPlaying = false; stopSpeaking(); drawTalk(); return; }

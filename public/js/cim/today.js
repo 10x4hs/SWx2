@@ -51,14 +51,14 @@ export function mountToday(host, r, env) {
     const pages = fp?.pg ? `교재 ${fp.pg}쪽${lp?.pg && lp.pg !== fp.pg ? `–${lp.pg}쪽` : ""}` : "";
     const title = review ? "약한 장 다시 보기" : fp ? `${CH[first.slice(0, first.indexOf("-"))].t} · ${fp.t}부터` : "교재 이어 읽기";
     const pct = Math.round((bookDone(S) / BOOK.length) * 100);
-    const hint = review ? "시험 전 마지막 며칠이에요. 시험 탭에서 모의고사도 한 번 풀어요." : due ? `오늘 돌아온 오답 ${due}개는 3단계에서 나와요.` : "교재 순서대로 읽고, 방금 읽은 카드의 문제를 풀어요.";
+    const hint = !review && due ? `오늘 돌아온 오답 ${due}개는 3단계에서 나와요.` : ""; // 안내 문장은 뺐어요 (2026-12-02) — 돌아온 오답 수만
     const big = left == null ? "" : left > 0 ? "D-" + left : left === 0 ? "D-DAY" : "끝";
     const pace = left == null ? `하루 ${nCards}장씩` : plan.mode === "read" ? `남은 ${plan.unread}장 · 하루 ${plan.n}장이면 시험 3일 전에 다 읽어요` : "교재 진도 끝 · 복습 차례";
     const dateRow = `<label class="c-pick"><span>${S.exam ? "시험일 바꾸기" : "시험일 정하기"}</span><input type="date" id="c-exam" value="${esc(S.exam)}" min="${today()}"></label>`;
     host.innerHTML = `<div class="c-today">
       <div class="c-dday">${S.exam && !editDate
         ? `<span class="k">시험까지</span><span class="v num">${big}</span><span class="d">${dateKo(S.exam)} · 교재 ${pct}% 읽음 <button type="button" class="c-ghost press" data-edit>바꾸기</button></span>`
-        : `<span class="k">${S.exam ? "시험일 바꾸기" : "먼저, 시험이 언제예요?"}</span>${dateRow}<span class="d">날짜를 고르면 하루 분량이 그 날에 맞춰져요.${S.exam ? ` <button type="button" class="c-ghost press" data-edit>그대로 두기</button>` : ""}</span>`}</div>
+        : `<span class="k">${S.exam ? "시험일 바꾸기" : "먼저, 시험이 언제예요?"}</span>${dateRow}${S.exam ? `<span class="d"><button type="button" class="c-ghost press" data-edit>그대로 두기</button></span>` : ""}`}</div>
       <div class="c-plan">
         <span class="t">오늘 할 공부 · 교재 순서</span>
         <h2>${esc(title)}<br><span class="dim">${esc(chLine)}${pages ? ` · <b class="c-pgs num">${esc(pages)}</b>` : ""} · 카드 ${nCards}장 · 문제 ${nQ}개</span></h2>
@@ -67,8 +67,8 @@ export function mountToday(host, r, env) {
       </div>
       <a class="c-go press" href="#/cim/go" id="c-start">${label} <span>${side}</span></a>
       ${cbtBlock(S, due)}
-      <div class="c-subj num">${[1, 2, 3].map((s) => { const [v, t, cls] = verdict(subjPct(s)); return `<div class="${cls}" title="${esc(SUBJ[s].n)}"><span class="k">${s}과목</span><span class="v">${v}</span><span class="s">${t}</span></div>`; }).join("")}</div>
-      <p class="c-hint">${esc(hint)}</p>
+      <div class="c-subj num">${[1, 2, 3].map((s) => { const [v, t, cls] = verdict(subjPct(s)); return `<div class="${cls}" title="${esc(SUBJ[s].n)}"><span class="k">${s}과목</span><span class="v">${v}</span><span class="s">${t}</span></div>`; }).join("")}</div>${hint ? `
+      <p class="c-hint">${esc(hint)}</p>` : ""}
       <p class="c-hint"><a class="c-link" href="#/cim/log">진도 · 기록 보기</a></p>
     </div>`;
     const inp = host.querySelector("#c-exam");

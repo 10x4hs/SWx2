@@ -165,7 +165,7 @@ export function mountRingDrag(root, opts) {
     el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "새 계획");
     el.innerHTML = `<div class="rd-pop-t">${clock(start)} → ${clock(start + mins)} · ${esc(hm(mins))}</div>
       <input class="input" name="text" maxlength="200" autocomplete="off" placeholder="무엇을 할까요?" aria-label="계획 이름">
-      <div class="rd-pop-h"><span>Esc 취소</span><span data-msg>Enter 저장</span></div>`;
+      <div class="rd-pop-h" data-msg></div>`;
     document.body.appendChild(el);
     // 원 바깥쪽으로 띄워서 방금 끈 조각을 가리지 않게 (가운데보다 왼쪽이면 왼쪽에, 위면 위에)
     const w = el.offsetWidth || 280, h = el.offsetHeight || 120, m = dr.svg.getScreenCTM();

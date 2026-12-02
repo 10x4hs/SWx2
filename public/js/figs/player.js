@@ -1,6 +1,6 @@
 // 설명 그림 한 칸 — "그림 1-6 · 제목" + 그림판 + 지금 단계의 설명 한두 줄 + [◀ 이전] [▶ 재생] [다음 ▶] + 단계 점 + (있으면) 영상
 //   넘기는 속도는 내가 정해요(분할 원리). 재생을 누르면 한 단계씩 넘어가고 마지막에서 멈춰요. ← → 키 · 화면 밖이면 멈춤 · 크게 보기.
-//   그림 파일(f-<id>.js): export default { steps: ["설명", …], hint?, aspect?, aspectNarrow?, mount(stage, f) → { go(i, animate), destroy?() } }
+//   그림 파일(f-<id>.js): export default { steps: ["설명", …], aspect?, aspectNarrow?, mount(stage, f) → { go(i, animate), destroy?() } }
 //   aspect = 높이/너비. aspectNarrow 는 좁은 칸(480px 미만 — 폰 · 튜터 안)일 때 (f.narrow 가 true)
 import { esc } from "../util.js";
 import * as kit from "./kit.js";
@@ -36,7 +36,6 @@ export async function mountFigure(slot, p) {
   const steps = typeof def.steps === "function" ? def.steps(p.opts || {}) : def.steps;
   const val = (v) => (typeof v === "function" ? v(p.opts || {}) : v); // aspect · aspectNarrow 도 모드마다 다르게 할 수 있어요
   const narrow = (slot.clientWidth || 600) < 480, ar = (narrow && val(def.aspectNarrow)) || val(def.aspect) || 0.6; // 폰 · 튜터처럼 좁은 칸: 그림이 고르면 더 세로로 긴 판
-  const hint = typeof def.hint === "function" ? def.hint(p.opts || {}) : def.hint; // 모드마다 다른 안내도 돼요
   const n = steps.length, uid = "fg" + Math.random().toString(36).slice(2, 8);
   slot.innerHTML = `<figure class="fig${p.compact ? " compact" : ""}" tabindex="-1" aria-labelledby="${uid}-t" data-fig="${esc(p.id)}">
       <header class="fig-h"><span class="fig-no">그림 ${esc(p.no || "")}</span><b class="fig-t" id="${uid}-t">${esc(p.title || "")}</b><button type="button" class="fig-big" aria-label="크게 보기" title="크게 보기"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></header>
@@ -44,7 +43,7 @@ export async function mountFigure(slot, p) {
       <figcaption class="fig-cap" id="${uid}-c" aria-live="polite"><span class="fig-step"></span><span class="fig-cap-t"></span></figcaption>
       <div class="fig-ctl" hidden></div>
       ${n > 1 ? `<div class="fig-bar"><button type="button" class="fig-btn" data-prev aria-label="이전 단계">◀ 이전</button><button type="button" class="fig-btn fig-play" data-play aria-label="재생">▶ 재생</button><button type="button" class="fig-btn" data-next aria-label="다음 단계">다음 ▶</button>
-        <span class="fig-dots" role="group" aria-label="단계로 가기">${steps.map((_, i) => `<button type="button" data-i="${i}" aria-label="${i + 1}단계"></button>`).join("")}</span>${hint ? `<span class="fig-hint">${esc(hint)}</span>` : ""}</div>` : hint ? `<div class="fig-bar"><span class="fig-hint">${esc(hint)}</span></div>` : ""}
+        <span class="fig-dots" role="group" aria-label="단계로 가기">${steps.map((_, i) => `<button type="button" data-i="${i}" aria-label="${i + 1}단계"></button>`).join("")}</span></div>` : ""}
       ${videoMarkup(p.video)}
     </figure>`;
   const fig = slot.querySelector(".fig"), stage = fig.querySelector(".fig-stage"), ctl = fig.querySelector(".fig-ctl");

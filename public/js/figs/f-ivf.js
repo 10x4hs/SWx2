@@ -136,7 +136,6 @@ function stepsFor(mode) {
 export default {
   aspect: H / W,
   steps: (o) => stepsFor(o.mode).map((s) => s.cap),
-  hint: "아래 다이얼을 움직여 보세요",
   mount(stage, f) {
     const mode = f.opts.mode === "recall" ? "recall" : "ivf", STEPS = stepsFor(mode), LAST = STEPS.length - 1;
     const { pts, q } = data();

@@ -58,7 +58,7 @@ function figures(d) {
   return {
     avg,
     rows: [
-      g.length ? { label: "목표", value: `${gd}/${g.length}`, sub: "이룸" } : { label: "목표", value: "없음", sub: "세우면 바깥 링에 칸이 생겨요", short: "아직 없어요", none: true },
+      g.length ? { label: "목표", value: `${gd}/${g.length}`, sub: "이룸" } : { label: "목표", value: "없음", sub: "", short: "", none: true },
       { label: "실행한 날", value: `${acted}일`, sub: `지난 ${lived.length}일 중` },
       avg == null ? { label: "평균 실행률", value: "없음", sub: "계획한 날이 없어요", short: "계획 없음", none: true } : { label: "평균 실행률", value: `${pct(avg)}%`, sub: `계획한 ${planned.length}일 기준` },
     ],
@@ -70,7 +70,7 @@ export function periodChart(d, { wide = true } = {}) {
   // 가운데: 목표가 있으면 목표 달성%, 없으면 평균 실행률
   const mid = g.length ? { big: String(pct(gd / g.length)), unit: "%", cap: d.scope === "month" ? "이번 달 달성" : "이번 주 달성" }
     : F.avg != null ? { big: String(pct(F.avg)), unit: "%", cap: "평균 실행률" } : { big: "–", cap: "아직 목표·계획이 없어요", none: true };
-  const W = wide ? 2 * C + 380 : 2 * C, H = wide ? 2 * C : 2 * C + 170;
+  const W = wide ? 2 * C + 380 : 2 * C, H = wide ? 2 * C : 2 * C + 120;
   const label = `${d.title}: 목표 ${g.length ? `${gd}/${g.length}` : "없음"}, ${F.rows[1].value} 실행`;
   return `<svg class="ch ch-${d.scope}${wide ? " wide" : ""}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(label)}" style="--c:${d.color}">
     <g class="ch-ring" data-ring="${d.scope}" tabindex="0" role="link" aria-label="${esc(d.title)} 목표 보기">
@@ -81,7 +81,7 @@ export function periodChart(d, { wide = true } = {}) {
     ${nowTick(C, C, IN.r - IN.sw / 2 - 3, OUT.r + OUT.sw / 2 + 8, t)}
     ${dayLabels(d.days, d.scope, !wide)}
     ${center(C, C - (wide ? 10 : 22), { ...mid, sub: `D-${d.dLeft}`, size: mid.none ? 60 : d.scope === "week" ? 76 : 84, k: wide ? 1 : 1.3 })}
-    ${wide ? figsSide(2 * C + 50, 58, { title: d.title, note: "바깥 링 = 목표 · 안쪽 링 = 하루하루", rows: F.rows, key: true })
-      : figsBelow(2 * C + 26, W, { rows: F.rows, key: true })}
+    ${wide ? figsSide(2 * C + 50, 58, { title: d.title, rows: F.rows })
+      : figsBelow(2 * C + 26, W, { rows: F.rows })}
   </svg>`;
 }

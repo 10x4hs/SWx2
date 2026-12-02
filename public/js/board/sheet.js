@@ -48,7 +48,7 @@ export function openSheet({ p, cols, tags, projects, colOf, on }) {
             <span class="tb-quick">${[["오늘", t], ["내일", ymd(addDays(today(), 1))], ["다음 주", ymd(addDays(today(), 7))]].map(([l, v]) => `<button type="button" class="btn sm ghost" data-due="${v}">${l}</button>`).join("")}${cur.due ? `<button type="button" class="btn sm ghost" data-due="">지우기</button>` : ""}</span>
           </div>
           <span class="tb-pk">하는 날</span>
-          <div class="tb-pv"><input class="input sm" type="date" data-f="period" value="${esc(dayOf(cur) || "")}" aria-label="하는 날"><span class="faint tb-hint">체크리스트의 그날 목록에 떠요</span></div>
+          <div class="tb-pv"><input class="input sm" type="date" data-f="period" value="${esc(dayOf(cur) || "")}" aria-label="하는 날"></div>
         </div>
         <section class="tb-subs">
           <h3>작은 할 일 ${n ? `<span class="tb-subn">${d}/${n}</span>` : ""}</h3>
@@ -62,7 +62,7 @@ export function openSheet({ p, cols, tags, projects, colOf, on }) {
         </section>
         <footer class="tb-s-foot">
           <button type="button" class="btn sm ghost danger" data-del>${icon.trash ? icon.trash(14) : ""} 지우기</button>
-          <span class="faint">⌘Z 로 되돌려요</span>
+          
         </footer>
       </section>`;
   }

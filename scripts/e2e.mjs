@@ -439,7 +439,7 @@ try {
       const kept = await ap.evaluate(() => { const n = [...document.querySelectorAll("#dock-list [data-nav]")].map((a) => a.dataset.nav); return { cim: n.includes("cim"), news: n.includes("news"), swCim: !!document.querySelector("#s-app-cim")?.checked, swNews: !!document.querySelector("#s-app-news")?.checked }; });
       await ap.focus("#s-app-news"); await ap.keyboard.press("Space");
       const kb = await until(async () => (await navs()).includes("news"), 3000);
-      ok(first && pop1?.off === "CIM,Obsidian" && /Dock 에서 뺀 앱/.test(pop1.head) && pop1.backs === 2 && opened && here1.tile && !here1.pop && back && back.cur && !back.tile && back.left === "CIM" && back.focus === "cim" && saved1
+      ok(first && pop1?.off === "CIM,Obsidian" && (pop1.head == null || /사용 신청/.test(pop1.head)) && pop1.backs === 2 && opened && here1.tile && !here1.pop && back && back.cur && !back.tile && back.left === "CIM" && back.focus === "cim" && saved1
         && sw0.visible && sw0.named && /brain\+/.test(sw0.list) && /cim-/.test(sw0.list) && !/home|calendar|psy|svm/.test(sw0.list) && now2 && saved2 && kept.cim && !kept.news && kept.swCim && !kept.swNews && kb && !aerrs.length,
         `${tv} · Dock 에 보일 앱 — 처음 CIM · Obsidian 없음 ${first} ("${label}") · 더보기 "${pop1?.off}" (다시 두기 ${pop1?.backs}) · 열기 ${opened} · 타일 지금 여기 ${here1.tile} · 다시 두기 → Dock ${!!back} (점 ${back?.cur} · 남은 "${back?.left}" · 초점 ${back?.focus}) · 저장 ${saved1} · 설정 ${sw0.list} (보임 ${sw0.visible} · 이름 ${sw0.named}) · 스위치 → Dock ${now2} · 저장 ${saved2} · 새로고침 ${JSON.stringify(kept)} · Space ${kb}${aerrs.length ? " — " + aerrs[0] : ""}`);
     } catch (e) { ok(false, `${tv} · Dock 에 보일 앱 — ${String(e.message).split("\n")[0]}`); }
@@ -765,7 +765,7 @@ try {
       const xy = await bodyHas(X, T("바다")), shown = await linked(X, Y), sel2 = (await view())?.sel;
       await go("#/brain/" + encodeURIComponent(R), ".og-c");
       const kept = await linked(X, Y);
-      ok(/우클릭|길게/.test(hint0) && sel1 === X && /다른 노드를 누르면 연결돼요/.test(hint1) && xy && shown && sel2 === null && kept && !errs.length,
+      ok(!hint0.trim() && sel1 === X && /골랐어요/.test(hint1) && xy && shown && sel2 === null && kept && !errs.length,
         `${tv} · Obsidian 누르기 — 고르기 ${sel1 === X} · 도움말 "${hint1.slice(0, 30)}" · 연결 서버 ${xy} · 바로 선 ${shown} · 새로 열어도 ${kept}${errs.length ? " — " + errs[0] : ""}`);
 
       // 2) 고른 채로 다른 점을 두 번 누르면 들어가기만 (연결 안 생김) → ← 뒤로 = 같은 확대 · 고른 점 그대로

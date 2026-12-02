@@ -34,7 +34,7 @@ export function mountCase(host, ctx, modId, caseId) {
             ${cs.takeaways?.length ? `<li><a href="#/mba/${esc(modId)}/case/${esc(caseId)}" data-jump="mb-c-take"><span class="mb-mono">✓</span><span>가져갈 것</span></a></li>` : ""}</ol>
         </nav>
         <main class="mb-read" id="mb-read">
-          <span class="mb-k dim">케이스 · ${cs.min}분 · 답을 먼저 적고, 그다음에 힌트와 모범 답안</span>
+          <span class="mb-k dim">케이스 · ${cs.min}분</span>
           <h1>${md(cs.title)}</h1>
           <section class="mb-blk" id="mb-c-story">${sec("상황")}${(cs.story || []).map((p) => `<p class="mb-p">${md(p)}</p>`).join("")}</section>
           ${cs.data ? `<section class="mb-blk" id="mb-c-data">${sec("데이터")}<div class="mbc-tw"><table class="mbc-table mb-ctable"><thead><tr>${cs.data.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead><tbody>${cs.data.rows.map((r) => `<tr>${r.map((v, j) => (j ? `<td>${esc(v)}</td>` : `<th scope="row">${esc(v)}</th>`)).join("")}</tr>`).join("")}</tbody></table></div>${cs.data.note ? `<p class="mb-cap">${md(cs.data.note)}</p>` : ""}</section>` : ""}
@@ -50,7 +50,7 @@ export function mountCase(host, ctx, modId, caseId) {
         <aside class="mb-ai" id="mb-ai" aria-label="AI 케이스 코치">
           <div class="mb-ai-head"><span class="mb-dot"></span><b>AI 케이스 코치</b><span class="mb-k dim">답 대신 질문과 힌트로 도와요 · 내가 적은 답을 같이 봐요</span>
             <button type="button" class="mb-sw" id="mb-deep" aria-pressed="${deep}"><i></i><span>${deep ? "깊게" : "쉽게"}</span></button></div>
-          ${chatMarkup("full", { quick: QUICK, sub: "케이스 코치", empty: "막히는 질문을 말해 주면 생각할 실마리부터 줘요. 답을 적은 뒤 '내 답을 평가해 줘'를 눌러 봐요.", ph: "예: 질문 1, 어디서부터 봐야 해요?" })}
+          ${chatMarkup("full", { quick: QUICK, sub: "케이스 코치", ph: "예: 질문 1, 어디서부터 봐야 해요?" })}
         </aside>
       </div>
       <button type="button" class="mb-ai-fab" id="mb-ai-fab" aria-controls="mb-ai" aria-expanded="false">코치에게 묻기</button>

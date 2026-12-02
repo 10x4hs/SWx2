@@ -62,7 +62,6 @@ export default {
   aspect: 372 / 580,
   aspectNarrow: 404 / 380,
   steps: () => stepsFor().map((s) => s.cap),
-  hint: "마지막 단계에서 진행 중 상한을 바꿔 보세요",
   mount(stage, f) {
     const STEPS = stepsFor(), LAST = STEPS.length - 1;
     const nar = !!f.narrow, W = nar ? 380 : 580, H = nar ? 404 : 372;

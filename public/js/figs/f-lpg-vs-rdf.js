@@ -37,7 +37,6 @@ export default {
   aspect: 390 / 660,
   aspectNarrow: 520 / 380,
   steps: STEPS,
-  hint: "아래 단추로 두 방식을 바꿔 보세요",
   mount(stage, f) {
     const nar = !!f.narrow, W = nar ? 380 : 660, H = nar ? 520 : 390;
     const s = svg(stage, W, H, "같은 처방 사실을 속성 그래프와 RDF 트리플로 그린 그림");

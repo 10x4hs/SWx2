@@ -18,12 +18,10 @@ export function mountProgress(el, { data }) {
     <section class="panel grass-panel" aria-labelledby="en-heat-t">
       <div class="panel-head"><h2 class="h2" id="en-heat-t">날마다 공부한 시간</h2><span class="faint" id="en-heat-s"></span></div>
       <div class="grass-scroll"><div class="grass en-grass" id="en-grass"></div></div>
-      <div class="grass-legend"><span><i></i>안 한 날</span><span>1시간 미만 <i class="on l1"></i><i class="on l2"></i><i class="on l3"></i><i class="on l4"></i> 3시간 이상</span><span><i class="today"></i>오늘</span></div>
     </section>
     <div class="en-two">
       <section class="panel" aria-labelledby="en-bars-t">
-        <div class="panel-head"><h2 class="h2" id="en-bars-t">최근 14일</h2>
-          <span class="en-key"><i style="--c:var(--c-teal)"></i>입 연 시간 <i style="--c:var(--c-blue)"></i>나머지</span></div>
+        <div class="panel-head"><h2 class="h2" id="en-bars-t">최근 14일</h2></div>
         <div class="en-chart" id="en-bars"></div>
       </section>
       <section class="panel" aria-labelledby="en-cp-t">
@@ -58,7 +56,7 @@ export function mountProgress(el, { data }) {
   }
   function ringHtml(st, W) {
     const rs = rings(st);
-    return progressRing(rs, W) + `<p class="en-ring-key">${rs.map((x, i) => `<span><i style="--c:${x.color}"></i>${i ? "안쪽" : "바깥"} = ${esc(x.label === "전체" ? "전체" : `이번 단계 ${x.label}`)} ${Math.round(x.goal / 60)}시간</span>`).join("")}<span>옅은 색 = 지난 날만큼의 몫</span></p>`;
+    return progressRing(rs, W);
   }
   function draw() {
     const st = stats(), box = $("#en-pring", el);
@@ -109,7 +107,7 @@ export function mountProgress(el, { data }) {
     g.style.gridTemplateColumns = `18px repeat(${weeks}, var(--cell))`;
     g.innerHTML = `<span class="mh"></span>${months}${dows}${cells}`;
     requestAnimationFrame(() => { const t = $(".g.today", g), sc = g.closest(".grass-scroll"); if (t && sc && !sc.dataset.moved) { sc.dataset.moved = "1"; sc.scrollLeft = Math.max(0, t.offsetLeft - sc.clientWidth / 3); } }); // 좁은 화면에선 오늘이 보이게
-    $("#en-heat-s", el).textContent = S.loaded ? `${n}일 기록 · 칸을 누르면 그날 기록으로` : "불러오는 중…";
+    $("#en-heat-s", el).textContent = S.loaded ? `${n}일 기록` : "불러오는 중…";
   }
   function drawBars() {
     const box = $("#en-bars", el), t = parseYmd(tk), list = [];

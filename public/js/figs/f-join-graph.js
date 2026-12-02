@@ -66,7 +66,6 @@ export default {
   aspect: WIDE.H / WIDE.W,
   aspectNarrow: NARROW.H / NARROW.W,
   steps: (o) => (STEPS[o.mode] || STEPS.join).map((s) => s.cap),
-  hint: "한 홉씩 넘겨 보세요",
   mount(stage, f) {
     const mode = STEPS[f.opts.mode] ? f.opts.mode : "join", steps = STEPS[mode];
     const HOPS = bfs("민재", 3), L = f.narrow ? NARROW : WIDE, POS = L.POS;

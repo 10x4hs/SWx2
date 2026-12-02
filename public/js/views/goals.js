@@ -84,7 +84,7 @@ export function mount(root, ctx, r) {
         <span class="gl-text" data-edit="${esc(p.id)}" title="두 번 눌러 고치기">${esc(p.text)}</span>
         ${prioPill(p)}${moreBtn(p.text)}
         <button type="button" class="icon-btn sm gl-del" data-del="${esc(p.id)}" aria-label="지우기">${icon.x(14)}</button>
-      </li>`).join("") : `<li class="gl-empty"><p>아직 목표가 없어요.</p><p class="faint">아래에 적고 Enter. 홈 링이 목표 수만큼 칸으로 나뉘어요.</p></li>`;
+      </li>`).join("") : `<li class="gl-empty"><p>아직 목표가 없어요.</p></li>`;
     drawProg();
   }
   async function load() {

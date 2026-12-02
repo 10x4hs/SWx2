@@ -29,34 +29,28 @@ const sectionsHTML = (p) => `
         <section class="thm-sec">
           <h3 id="thm-h-theme">테마</h3>
           <div class="seg thm-seg" role="radiogroup" aria-labelledby="thm-h-theme" data-group="theme">${radios("theme", THEMES, p.theme, "")}</div>
-          <p class="thm-hint">자동은 기기 설정(밝게 · 어둡게)을 따라가요.</p>
         </section>
         <section class="thm-sec">
           <h3 id="thm-h-wall">배경화면</h3>
           <div class="thm-walls" role="radiogroup" aria-labelledby="thm-h-wall" data-group="wall">${radios("wall", WALLS, p.wall, "thm-wall", (k, label) => `<i class="thm-sw" data-wp="${k}">${MOVING.has(k) ? '<b class="thm-mv" aria-hidden="true"></b>' : ""}</i><span>${esc(label)}</span>`)}</div>
-          <p class="thm-hint">고른 배경이 유리 너머로 비쳐서 앱 전체 색이 은은하게 바뀌어요. <span class="thm-mv-key" aria-hidden="true"></span> 표시는 아주 천천히 움직여요 (움직임 줄이기 · 절전 중엔 멈춰요).</p>
         </section>
         <section class="thm-sec">
           <h3 id="thm-h-accent">강조 색</h3>
           <div class="thm-accents" role="radiogroup" aria-labelledby="thm-h-accent" data-group="accent">${radios("accent", ACCENTS, p.accent, "thm-ac", (k, label) => `<i class="thm-dot" data-ac="${k}"></i><span>${esc(label)}</span>`)}</div>
-          <p class="thm-hint">버튼 · 스위치 · 체크 · 선택한 글자 색이 바로 바뀌어요.</p>
         </section>
         <section class="thm-sec">
           <h3 id="thm-h-glass">유리</h3>
           <div class="seg thm-seg" role="radiogroup" aria-label="유리 질감" data-group="glass">${radios("glass", GLASS, p.glass, "")}</div>
           <h4 class="thm-sub" id="thm-h-fx">리퀴드 글래스</h4>
           <div class="seg thm-seg" role="radiogroup" aria-labelledby="thm-h-fx" data-group="fx">${radios("fx", FX, p.fx, "")}</div>
-          <p class="thm-hint" id="thm-glass-hint"></p>
         </section>
         <section class="thm-sec">
           <h3 id="thm-h-font">글씨체</h3>
           <div class="thm-fonts" role="radiogroup" aria-labelledby="thm-h-font" data-group="font">${radios("font", FONTS, p.font, "thm-font", (k, label) => `<span class="thm-fs">${SAMPLE}</span><span>${esc(label)}</span>`)}</div>
-          <p class="thm-hint">CIM · SW · MBA · 뉴스 같은 공부 화면은 읽기 좋게 원래 글씨체를 그대로 써요.</p>
         </section>
         <section class="thm-sec">
           <h3 id="thm-h-size">글자 크기</h3>
           <div class="seg thm-seg" role="radiogroup" aria-labelledby="thm-h-size" data-group="size">${radios("size", SIZES, p.size, "")}</div>
-          <p class="thm-hint">본문 화면이 글자 · 간격째 같이 커져요 (Dock · 메뉴는 그대로).</p>
         </section>
         <section class="thm-sec">
           <h3 id="thm-h-radius">모서리</h3>
@@ -79,9 +73,8 @@ function wire(back) {
     back.querySelector(".thm-pv-wall").dataset.wp = c.wall;
     const solid = back.querySelector("#thm-solid"), sys = systemSolid();
     solid.checked = c.solid || sys; solid.disabled = sys && !c.solid;
-    back.querySelector("#thm-solid-hint").textContent = sys && !c.solid ? "기기 설정에서 투명도 줄이기가 켜져 있어서 늘 불투명하게 보여요." : "흐림 없이 불투명한 판으로 보여요. 글자가 더 또렷해져요.";
-    back.querySelector("#thm-glass-hint").textContent = c.solid || sys ? "투명도 줄이기가 켜져 있으면 유리 대신 불투명한 판이에요." : (c.glass === "clear" ? "맑게: 배경화면이 더 많이 비쳐 보여요." : "색 입힘: 판이 조금 더 짙어서 글자가 잘 읽혀요.")
-      + (c.fx === "default" ? " 리퀴드 글래스: 테두리 빛 · 반사광 · 더 깊은 흐림 (기본 = 예전 유리)." : " 리퀴드 글래스 " + FX.find(([k]) => k === c.fx)[1] + ": 강할수록 더 비치고 테두리 빛이 또렷해요.");
+    const sh = back.querySelector("#thm-solid-hint"); // 기기 설정이 투명도를 줄여 둔 때만 왜 늘 불투명한지 알려요
+    sh.textContent = sys && !c.solid ? "기기 설정에서 투명도 줄이기가 켜져 있어서 늘 불투명하게 보여요." : ""; sh.hidden = !sh.textContent;
   };
   paint();
 

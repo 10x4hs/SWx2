@@ -53,7 +53,7 @@ export function mount(root, ctx) {
       <button type="button" class="obs-cut" id="cut" hidden aria-label="Remove link" title="Remove link">✕</button>
       <div class="cg-pop" id="pop" hidden role="dialog"></div>
       <div class="cg-sel" id="selbar" hidden>
-        <span class="dot" id="sel-dot"></span><b id="sel-title"></b><span class="faint">→ click another note to link</span>
+        <span class="dot" id="sel-dot"></span><b id="sel-title"></b>
         <button type="button" id="sel-open">Open</button>
         <button type="button" class="danger" id="sel-del" hidden>Delete</button>
         <button type="button" id="sel-x" aria-label="Clear selection">✕</button>

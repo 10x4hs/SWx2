@@ -25,7 +25,7 @@ export function mountEasy(host, ctx, id) {
   const portal = document.createElement("div"); portal.className = "ezw ez-portal";
   portal.innerHTML = `<button type="button" class="ez-ai-fab" id="ez-ai-fab" aria-expanded="false" aria-controls="ez-ai"><img class="ez-ai-logo" src="/img/claude.svg" alt="" width="20" height="20">AI에게 물어보기</button>
     <aside class="ez-ai" id="ez-ai" aria-label="AI 튜터 (쉽게)" hidden><div class="ez-ai-head"><img class="ez-ai-logo" src="/img/claude.svg" alt="" width="18" height="18"><b>AI 튜터</b><span>중3 ~ 고1 눈높이로 답해요</span><button type="button" class="ez-link" id="ez-ai-x">닫기</button></div>
-      ${chatMarkup("mini", { quick: EASY_QUICK, sub: "쉽게 읽기 모드", empty: "모르는 걸 바로 물어봐요. 본문 글자를 드래그하면 그 문장을 인용해서 물어볼 수 있어요. 장 제목 옆 '물어보기'를 눌러도 돼요.", ph: "예: 인코더가 정확히 뭐예요?" })}</aside>`;
+      ${chatMarkup("mini", { quick: EASY_QUICK, sub: "쉽게 읽기 모드", ph: "예: 인코더가 정확히 뭐예요?" })}</aside>`;
   document.body.append(portal); stops.push(() => portal.remove());
   const root = $(".ezw", host), main = $(".ez", root), panel = $("#ez-ai", portal), fab = $("#ez-ai-fab", portal);
   const openAi = (on = true) => { panel.hidden = !on; fab.setAttribute("aria-expanded", on ? "true" : "false"); root.classList.toggle("ai-open", on); if (on) setTimeout(() => $(".ppc-in", panel)?.focus({ preventScroll: true }), 50); };
@@ -151,7 +151,7 @@ export function mountEasyReview(host, ctx) {
     const [idx, st] = await Promise.all([idxP(), api.easyState()]);
     let pool = st.due.length ? st.due : st.items.filter((r) => r.stage < 4).map((r) => r.paper);
     if (!pool.length) pool = st.items.map((r) => r.paper);
-    if (!pool.length) { box.innerHTML = `<h2>아직 읽은 논문이 없어요.</h2><p>한 편을 끝까지 읽고 "복습 예약하기"를 누르면, 하루 뒤부터 여기서 섞어서 복습해요.</p><a class="ez-btn primary" href="#/papers/easy">16편 목록</a>`; return; }
+    if (!pool.length) { box.innerHTML = `<h2>아직 읽은 논문이 없어요.</h2><a class="ez-btn primary" href="#/papers/easy">16편 목록</a>`; return; }
     const papers = await Promise.all(pool.map((id) => easyOf(id).then((d) => ({ id, d })).catch(() => null)));
     // 논문마다 2문제(본문 퀴즈 중 무작위) → 전부 섞기. 같은 논문이 연달아 나오지 않게 한 번 더 흩어요
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };

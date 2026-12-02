@@ -68,7 +68,6 @@ export default {
   aspect: 0.72,
   aspectNarrow: 1.05,
   steps: (o) => (o.mode === "clip" ? CLIPS : BASE).map((s) => s.cap),
-  hint: "끌어서 돌려 볼 수도 있어요",
   async mount(stage, f) {
     const clip = f.opts.mode === "clip", nar = !!f.narrow, steps = clip ? CLIPS : BASE;
     const v0 = VIEW[steps[0].view];

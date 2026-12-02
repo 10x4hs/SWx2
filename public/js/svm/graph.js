@@ -48,7 +48,7 @@ export function mountPeople(host, r, env) {
       </div>
       ${chs.length ? `<div class="sv-gsec"><span class="sv-label sv-mono">CHAPTERS · 이 사람이 나오는 장</span><p class="sv-chs">${chs.map((e) => `<a href="#/svm/read/${esc(e.id)}" style="--vc:${volColor(e.section)}"><b class="sv-mono">CH ${pad2(e.no)}</b> ${esc(e.ko || e.title)}</a>`).join("")}</p></div>` : ""}
       ${rels.length ? `<div class="sv-gsec"><span class="sv-label sv-mono">RELATIONS · ${rels.length}</span>${rels.map((x) => `<button type="button" class="sv-gedge" data-pick="${esc(x.other)}" title="${esc(x.ko || "")}"><span><i class="sv-mono" aria-hidden="true">${x.out ? "→" : "←"}</i> ${esc(personName(x.other))}</span><span class="sv-mono${x.rel === "INVESTED" || x.rel === "BACKED" ? " hot" : x.rel === "CRITIC" ? " bad" : ""}">${esc(REL[x.rel] || x.rel)}${x.weak ? " ?" : ""}</span></button>`).join("")}</div>` : ""}
-      <div class="sv-gsec"><span class="sv-label sv-mono">ALL PEOPLE · 누르면 지도에서 골라요</span><p class="sv-gall">${D.people.map((x) => `<button type="button" data-pick="${esc(x.id)}"${x.id === sel ? ' aria-current="true"' : ""}>${esc(x.ko || x.name)}</button>`).join("")}</p></div>`;
+      <div class="sv-gsec"><span class="sv-label sv-mono">ALL PEOPLE</span><p class="sv-gall">${D.people.map((x) => `<button type="button" data-pick="${esc(x.id)}"${x.id === sel ? ' aria-current="true"' : ""}>${esc(x.ko || x.name)}</button>`).join("")}</p></div>`;
   }
   panel();
   env.crumb(`<a href="#/svm">/ LIBRARY</a> <span>/ APPENDIX · PEOPLE ${D.people.length}</span>`);

@@ -27,7 +27,6 @@ export function mount(root, ctx, r) {
     root.innerHTML = `
       <div class="view upage-new">
         <h1 class="upage-hello">${place === "study" ? "어떤 과목을 공부할까요?" : "무엇을 만들까요?"}</h1>
-        ${place === "study" ? `<p class="faint upage-sub2">예: "수학 — 매일 30분, 이번 주 할 일 체크, 공부한 날 잔디" · 만들면 '공부' 탭에 들어가요. 체크 · 기록은 사람별로 저장되고, 공개하면 친구 진도도 나란히.</p>` : ""}
         <form class="composer" id="np-form">
           <textarea class="composer-ta" id="np-purpose" rows="1" maxlength="1000" placeholder="${place === "study" ? "과목 이름과 어떻게 공부할지 한두 문장으로" : "하고 싶은 화면을 한두 문장으로 적어 주세요"}" aria-label="페이지 목적"></textarea>
           <div class="composer-row">
@@ -40,7 +39,7 @@ export function mount(root, ctx, r) {
         <form class="urlbar" id="nu-form" ${place === "study" ? "hidden" : ""}>
           ${icon.external(15)}<input class="urlbar-in" id="nu-url" type="url" placeholder="또는 URL 붙여넣기" aria-label="사이트 주소"><button class="urlbar-go" type="submit">Add URL</button>
         </form>
-        <p class="faint upage-api"><a href="#" id="np-api">페이지 API 안내</a> — 내 페이지에서 오늘 계획 · 노트 쓰기, 바깥 사이트용 개인 API 키</p>
+        <p class="faint upage-api"><a href="#" id="np-api">페이지 API 안내</a></p>
       </div>`;
     $("#np-api", root).addEventListener("click", (e) => { e.preventDefault(); openApiPanel(ctx); });
     const ta = $("#np-purpose", root); ta.focus();
@@ -115,7 +114,7 @@ export function mount(root, ctx, r) {
     $("#up-close", el).addEventListener("click", () => togglePanel(null));
     const body = $("#up-body", el);
     if (panel === "ai") {
-      body.innerHTML = `<div class="up-chat" id="up-chat">${chat.length ? chat.map((m) => `<div class="up-msg ${m.role}">${esc(m.text)}</div>`).join("") : `<p class="faint">바꾸고 싶은 걸 적으면 페이지를 고쳐요. 예: "막대를 파이로 바꿔 줘" · "오늘 날짜를 위에 크게" · "버튼을 더 크게, 색은 초록"</p>`}</div>
+      body.innerHTML = `<div class="up-chat" id="up-chat">${chat.length ? chat.map((m) => `<div class="up-msg ${m.role}">${esc(m.text)}</div>`).join("") : ""}</div>
         <div class="row" style="gap:8px;align-items:center;font-size:12.5px"><span class="faint">AI 모델</span><span id="up-pick"></span></div>
         <form class="up-ask" id="up-ask"><textarea class="input" id="up-in" rows="2" maxlength="1000" placeholder="AI 에게: 어떻게 고칠까요? (⌘↩ 보내기)"></textarea><button class="btn sm accent" type="submit">고치기</button></form>`;
       mountAiPick($("#up-pick", body), { web: false });
@@ -137,7 +136,7 @@ export function mount(root, ctx, r) {
         const names = Object.keys(files).sort((a, b) => (a === "index.html" ? -1 : b === "index.html" ? 1 : a.localeCompare(b)));
         body.innerHTML = `<div class="up-files">${names.map((n) => `<button type="button" class="up-file${n === cur ? " on" : ""}" data-f="${esc(n)}">${esc(n)}</button>`).join("")}<button type="button" class="up-file add" id="up-f-add" title="새 파일">${icon.plus(12)}</button></div>
           <textarea class="input up-code" id="up-code" spellcheck="false" aria-label="${esc(cur)}">${esc(files[cur] ?? "")}</textarea>
-          <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="faint" style="font-size:12px">상대 경로 그대로 · 외부 CDN · 폰트 · 이미지 다 돼요 · <a href="#" id="up-guide">브리지 규칙</a> · <a href="#" id="up-api">페이지 API 안내</a></span>
+          <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="faint" style="font-size:12px"><a href="#" id="up-guide">브리지 규칙</a> · <a href="#" id="up-api">페이지 API 안내</a></span>
             <div class="row" style="gap:6px">${cur !== "index.html" ? `<button class="btn sm ghost danger" type="button" id="up-f-del">${esc(cur)} 지우기</button>` : ""}<button class="btn sm ghost" type="button" id="up-code-run">저장 없이 미리보기</button><button class="btn sm accent" type="button" id="up-code-save">저장</button></div></div>`;
         const ta = $("#up-code", body);
         ta.addEventListener("input", () => { files[cur] = ta.value; });

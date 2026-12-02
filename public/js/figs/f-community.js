@@ -166,7 +166,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export default {
   aspect: H / W,
   steps: (o) => CAPS[modeOf(o)],
-  hint: "",
   mount(stage, f) {
     const mode = modeOf(f.opts), caps = CAPS[mode];
     const DATA = mode === "q" ? TRI : mode === "leiden" ? LEI : HOUSE, A = mat(DATA.n, DATA.E), K = degs(A);

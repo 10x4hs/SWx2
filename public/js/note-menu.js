@@ -107,7 +107,7 @@ export function ask({ head, sub, value = "", ok, label, back, refocus = true, at
       <input name="t" maxlength="120" autocomplete="off" spellcheck="false" aria-label="${esc(label)}" value="${esc(value)}">
       ${pick ? `<label class="nm-pick"><span>${esc(pick.label)}</span><select name="p">${pick.options.map((o) => `<option value="${esc(o.v)}"${o.v === pick.value ? " selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>` : ""}
       <p class="nm-err" role="alert" hidden></p>
-      <div class="foot"><span class="nm-k"><kbd>Enter</kbd> ${esc(ok)}</span><span class="nm-k"><kbd>Esc</kbd> 취소</span><span class="nm-btns"><button class="btn ghost sm" type="button" data-x>취소</button><button class="btn sm accent" type="submit">${esc(ok)}</button></span></div>
+      <div class="foot"><span class="nm-btns"><button class="btn ghost sm" type="button" data-x>취소</button><button class="btn sm accent" type="submit">${esc(ok)}</button></span></div>
     </form>`, back);
   const f = s.el.querySelector("form"), inp = f.elements.t, err = f.querySelector(".nm-err");
   if (at && Number.isFinite(at.x) && innerWidth > 520) { // 폰은 위쪽 가운데 그대로 (키보드에 가리지 않게)
@@ -235,7 +235,6 @@ async function move(n, h) {
       <input role="combobox" aria-expanded="true" aria-controls="nm-list" aria-label="옮길 곳 찾기" placeholder="옮길 곳 찾기" autocomplete="off" spellcheck="false">
       <p class="nm-err" role="alert" hidden></p>
       <ul id="nm-list" role="listbox" aria-label="옮길 곳"></ul>
-      <div class="foot"><span class="nm-k"><kbd>↑</kbd> <kbd>↓</kbd> 고르기</span><span class="nm-k"><kbd>Enter</kbd> 옮기기</span><span><kbd>Esc</kbd> 취소</span></div>
     </div>`, h.anchor);
   const inp = s.el.querySelector("input"), list = s.el.querySelector("ul"), err = s.el.querySelector(".nm-err");
   let opts = [], sel = 0, busy = false;

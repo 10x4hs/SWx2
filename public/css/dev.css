@@ -249,7 +249,6 @@ body:has(.host-dev) .bg { opacity: .25; filter: blur(2px) grayscale(.6); }
 .bk-note p, .bk-note li { font-size: var(--fs-lg) !important; line-height: 1.7 !important; margin: 0; }
 .bk-note ol { margin: 0; padding-left: 20px; }
 .bk-check { margin-top: 40px; padding-top: 6px; border-top: 2px solid var(--pp-ink); }
-.bk-hint { font-size: var(--fs-base) !important; color: var(--pp-sub) !important; margin: 0 0 12px !important; }
 .bk-row-acts { margin-top: 10px; }
 .bk-answer { margin-top: 12px !important; padding: 14px 16px; border-radius: 8px; background: var(--pp-ok-soft); border: 1px solid color-mix(in srgb, var(--pp-ok) 30%, transparent); }
 .bk-answer b { color: var(--pp-ok); margin-right: 6px; }
@@ -387,7 +386,6 @@ input.dv-plan-in { min-height: 48px; }
 .fig-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pp-line2); transition: transform .15s; }
 .fig-dots button.seen::before { background: color-mix(in srgb, var(--pp-acc) 45%, var(--pp-line2)); }
 .fig-dots button.on::before { background: var(--pp-acc); transform: scale(1.3); }
-.fig-hint { margin-left: auto; font: 500 var(--fs-sm) var(--pp-ko); color: var(--pp-mute); }
 .fig-err { padding: 24px 16px; color: var(--pp-mute); font-size: var(--fs-base); }
 .fig-video { border-top: 1px solid var(--pp-line); padding: 10px 14px 12px; }
 .fig-vbtn { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 4px; border: 0; background: transparent; color: var(--pp-ink); cursor: pointer; border-radius: 8px; }
@@ -410,7 +408,6 @@ input.dv-plan-in { min-height: 48px; }
 .fig.compact .fig-bar { padding: 4px 8px 10px 12px; gap: 6px; }
 .fig.compact .fig-btn { height: 30px; padding: 0 9px; font-size: var(--fs-sm); }
 .fig.compact .fig-play { min-width: 76px; }
-.fig.compact .fig-hint { display: none; }
 .fig.compact .fig-ctl { padding: 8px 12px; gap: 8px 14px; }
 .fig.compact .fig-sl input[type="range"] { width: 110px; }
 .ppc-bub .fig-slot { margin: 6px 0; }
@@ -474,7 +471,6 @@ input.dv-plan-in { min-height: 48px; }
   .fig-h { padding: 10px 10px 8px 12px; }
   .fig-cap { padding: 12px 12px 4px; font-size: var(--fs-lg); }
   .fig-bar { padding: 4px 10px 10px 12px; }
-  .fig-hint { flex-basis: 100%; margin-left: 0; }
   .fig-dots { margin-left: 0; }
   .fig-sl input[type="range"] { width: 120px; }
   .figs { padding: 24px 12px 60px; }
@@ -510,7 +506,6 @@ input.dv-plan-in { min-height: 48px; }
 .dv-deep .dp-dots button:hover span, .dv-deep .dp-dots button:focus-visible span { opacity: 1; }
 .dv-deep .dp-dots button.on i { background: var(--pp-acc); border-color: var(--pp-acc); transform: scale(1.3); }
 .dv-deep .dp-dots button.on { color: var(--pp-ink); }
-.dv-deep .dp-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; z-index: 2; font: 500 var(--fs-xs) var(--pp-ko); color: var(--pp-mute); pointer-events: none; }
 .dv-deep .dp-view { font-size: var(--fs-md); }
 .dv-deep .dp-head { display: flex; align-items: center; gap: 12px 28px; flex-wrap: wrap; padding: 14px clamp(20px, 4vw, 56px); border-bottom: 1px solid var(--pp-line); }
 .dv .dp-head h1 { font: 700 22px/1.3 var(--pp-serif); }
@@ -527,7 +522,7 @@ input.dv-plan-in { min-height: 48px; }
   .dv-deep .dp-panel { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; padding: 36px 16px 16px; background: linear-gradient(to bottom, transparent, var(--pp-bg) 32px); }
   .dv .dp-t { font-size: 26px; margin: 6px 0 8px; }
   .dv-deep .dp-line { font-size: 14.5px; }
-  .dv-deep .dp-sub, .dv-deep .dp-hint { display: none; }
+  .dv-deep .dp-sub { display: none; }
   .dv-deep .dp-prog { margin-top: 12px; }
   .dv-deep .dp-acts { margin-top: 14px; }
   .dv-deep .dp-dots { right: 4px; top: 30%; }

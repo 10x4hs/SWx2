@@ -24,7 +24,7 @@ export function mount(root, ctx, r) {
         ${t.code ? `<p class="tm-code">초대 코드 <code>${esc(t.code)}</code> <button type="button" class="btn sm ghost" data-act="copy" data-link="${esc(link)}">초대 링크 복사</button> <button type="button" class="btn sm ghost" data-act="newcode">코드 새로 만들기</button></p>` : ""}
         <div class="tm-acts"><a class="btn sm ghost" href="#/room/team/${encodeURIComponent(t.id)}">팀 대화방</a><button type="button" class="btn sm ghost danger" data-act="leave">팀 나가기</button></div>
       </section>`;
-    }).join("") : `<p class="faint">아직 팀이 없어요. 위에서 팀을 만들거나 친구에게 받은 초대 코드를 넣어요.</p>`;
+    }).join("") : `<p class="faint">아직 팀이 없어요.</p>`;
   };
   const load = () => api.teams().then((d) => { if (!alive) return; teams = d.teams; ctx.teams = teams; draw(); }).catch((e) => { list.innerHTML = `<p class="faint">${esc(e.message)}</p>`; });
 

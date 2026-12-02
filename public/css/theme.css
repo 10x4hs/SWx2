@@ -350,9 +350,8 @@
 .thm-font[data-v="hand"] .thm-fs { font-family: "Gaegu", cursive; font-size: 19px; }
 .thm-font[data-v="mono"] .thm-fs { font-family: "JetBrains Mono", D2Coding, ui-monospace, monospace; font-size: var(--fs-lg); }
 .thm-sw { position: relative; }
-.thm-mv, .thm-mv-key { display: inline-block; width: 0; height: 0; border-style: solid; border-width: 4px 0 4px 6px; border-color: transparent transparent transparent currentColor; }
+.thm-mv { display: inline-block; width: 0; height: 0; border-style: solid; border-width: 4px 0 4px 6px; border-color: transparent transparent transparent currentColor; }
 .thm-mv { position: absolute; right: 5px; bottom: 5px; color: rgba(255, 255, 255, .95); filter: drop-shadow(0 0 2px rgba(0, 0, 0, .5)); }
-.thm-mv-key { color: var(--ink-3); }
 .thm-dot[data-ac="indigo"] { --dot: var(--ac-indigo); } .thm-dot[data-ac="red"] { --dot: var(--ac-red); } .thm-dot[data-ac="yellow"] { --dot: var(--ac-yellow); }
 .thm-dot[data-ac="teal"] { --dot: var(--ac-teal); }
 .thm-dot[data-ac="multi"] { --dot: var(--ac-blue); background: conic-gradient(var(--ac-red), var(--ac-orange), var(--ac-yellow), var(--ac-green), var(--ac-teal), var(--ac-blue), var(--ac-purple), var(--ac-pink), var(--ac-red)); }

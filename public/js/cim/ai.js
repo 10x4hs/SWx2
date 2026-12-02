@@ -40,7 +40,7 @@ function ctxLine(c) {
 
 // root = .cim (여기에 --tut-w · --tut-h · .tut-on 을 붙여요). 돌려주는 함수 = 정리
 export function mountAi(root) {
-  root.insertAdjacentHTML("beforeend", drawerMarkup({ id: "c-ai", title: "AI에게 묻기", body: chatMarkup("full", { sub: "", empty: "지금 화면 내용을 같이 보내요. 질문만 적으면 돼요.", ph: "궁금한 걸 적고 Enter", quick: () => [] }) }));
+  root.insertAdjacentHTML("beforeend", drawerMarkup({ id: "c-ai", title: "AI에게 묻기", body: chatMarkup("full", { sub: "", ph: "궁금한 걸 적고 Enter", quick: () => [] }) }));
   const aside = root.querySelector("#c-ai");
   chat = mountChat(aside, "cim", null, null, {
     storeKey: "cim-ai-chat", keepQuick: true, errors: "inline",

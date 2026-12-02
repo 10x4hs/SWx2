@@ -71,7 +71,7 @@ export function mountShelf(host, r, env) {
       <div class="sv-query">
         <span class="sv-label sv-mono">QUERY · 무엇이 궁금하세요?</span>
         <div class="sv-qbox">
-          <label class="sv-qin"><span class="sv-mono" aria-hidden="true">›</span><span class="sv-vh">질문 고르기 · 장 찾기</span><input type="search" id="sv-query" placeholder="질문을 고르거나 적어 보세요" autocomplete="off" spellcheck="false"><kbd class="sv-mono" aria-hidden="true">↑↓ ↵</kbd></label>
+          <label class="sv-qin"><span class="sv-mono" aria-hidden="true">›</span><span class="sv-vh">질문 고르기 · 장 찾기</span><input type="search" id="sv-query" placeholder="질문을 고르거나 적어 보세요" autocomplete="off" spellcheck="false"></label>
           <div class="sv-qlist" id="sv-qlist">${questionsHtml(open)}</div>
         </div>
         <nav class="sv-appx sv-mono" aria-label="부록"><span>APPENDIX</span>
@@ -79,7 +79,7 @@ export function mountShelf(host, r, env) {
         </nav>
       </div>
       <div class="sv-index">
-        <div class="sv-index-h sv-mono"><span>INDEX · 개념 × 장</span><span class="sv-wide">점을 누르면 그 장으로</span></div>
+        <div class="sv-index-h sv-mono"><span>INDEX · 개념 × 장</span></div>
         <div class="sv-mx-wrap">${matrixHtml()}</div>
       </div>
     </section>

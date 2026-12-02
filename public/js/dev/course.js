@@ -53,7 +53,7 @@ export function mountCourse(host, ctx, key) {
         <dl class="dp-stats">${[["진도", `${Math.round(M.ratio * 100)}%`], ["카드", `${M.got.cards}/${M.tot.cards}`], ["정답률", M.acc == null ? "—" : `${Math.round(M.acc * 100)}%`], ["끝나는 날", kday(M.finish)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
         <a class="dp-today" id="dv-today-sec" href="${C.base}/today"><span>오늘 할 일 · ${mins}분 · 새 카드 ${fresh.length || N}장${due ? ` · 복습 ${due}장` : ""}</span><b>시작 →</b></a>
       </header>
-      <div class="dp" data-kind="mods"><section class="dp-panel" aria-live="polite"></section><p class="dp-hint" aria-hidden="true">휠 · 스와이프 · ↑↓ 로 다음 장</p></div>
+      <div class="dp" data-kind="mods"><section class="dp-panel" aria-live="polite"></section></div>
       ${figs ? `<a class="dp-figs" href="${C.base}/figs">그림 ${figs}개 →</a>` : ""}`;
     const stage = host.querySelector(".dp"), read = readSet(st);
     unfit = fitStage(stage);

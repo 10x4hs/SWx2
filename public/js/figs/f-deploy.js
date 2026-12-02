@@ -37,7 +37,6 @@ const FG = {
   ],
 };
 const MODES = { bluegreen: BG, canary: CN, flag: FG };
-const HINT = { bluegreen: "마지막 단계에서 길잡이를 눌러 보세요", canary: "마지막 단계에서 단계와 버그를 골라 보세요", flag: "마지막 단계에서 스위치를 눌러 보세요" };
 
 const W0 = 580, H0 = 380, WN = 380, HN = 494;
 const SPEED = 0.25; // 점 속도 (단위/ms)
@@ -64,12 +63,10 @@ export default {
   aspect: H0 / W0,
   aspectNarrow: HN / WN,
   steps: (o) => (MODES[o.mode] || BG).steps.map((s) => s.cap),
-  hint: "마지막 단계에서 직접 해 볼 수 있어요",
   mount(stage, f) {
     const mode = MODES[f.opts.mode] ? f.opts.mode : "bluegreen", M = MODES[mode], STEPS = M.steps, LAST = STEPS.length - 1;
     const nar = !!f.narrow, W = nar ? WN : W0, H = nar ? HN : H0;
     const s = svg(stage, W, H, { bluegreen: "블루그린 배포: 사용자 요청이 길잡이를 지나 블루 또는 그린 환경으로 가요", canary: "카나리 배포: 새 버전 비율을 단계적으로 넓히며 오류율을 지켜봐요", flag: "기능 플래그: 집단마다 스위치로 새 화면과 옛 화면을 골라요" }[mode]);
-    f.figure.querySelector(".fig-hint")?.replaceChildren(HINT[mode]);
     const backG = g(s), laneG = g(s), boxG = g(s), cellG = g(s), dotG = g(s), fxG = g(s), topG = g(s);
     const ro = readout(f.controls());
     const rnd = rng(7);

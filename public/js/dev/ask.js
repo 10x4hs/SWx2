@@ -30,7 +30,7 @@ export function mountAsk(host, ctx, modId) {
         <nav class="dv-askmods" aria-label="어느 주를 물어볼까요">${idx.modules.map((x) => `<a class="dv-chip${x.id === m.id ? " on" : ""}" href="${C.base}/ask/${x.id}"${x.id === m.id ? ' aria-current="page"' : ""}>${x.no} ${esc(x.short)}</a>`).join("")}</nav>
         <div class="dv-askbox" id="dv-ask">
           <div class="dv-askbar"><span class="kr dim" style="font-size:14px">“${esc(m.q)}”</span><span style="display:inline-flex;align-items:center;gap:8px"><span class="m">답 수준</span><button class="dv-chip" id="dv-lv" aria-pressed="false" style="height:36px;padding:0 12px">쉽게</button></span></div>
-          ${chatMarkup("full", { quick: C.quickWeek, sub: `${m.no} ${m.title}`, empty: "이번 주에 궁금한 걸 물어보세요. 카드에서 읽은 문장을 붙여 넣어도 돼요.", ph: C.ph })}
+          ${chatMarkup("full", { quick: C.quickWeek, sub: `${m.no} ${m.title}`, ph: C.ph })}
         </div>
         <p class="kr dim" style="font-size:13px;line-height:1.7;margin:14px 0 0">카드 한 장을 깊게 물어보려면 카드 화면 오른쪽 튜터를 써요 · <a href="${C.base}/${m.id}">${m.no}주차로 가기</a></p>
       </div>`;

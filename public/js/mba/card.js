@@ -114,7 +114,7 @@ export function mountCard(host, ctx, modId, cardId) {
         <aside class="mb-ai" id="mb-ai" aria-label="AI 튜터">
           <div class="mb-ai-head"><span class="mb-dot"></span><b>AI 튜터</b><span class="mb-k dim">이 카드${vis?.context ? "와 그림의 지금 값" : ""}을 보고 답해요</span>
             <button type="button" class="mb-sw" id="mb-deep" aria-pressed="${deep}"><i></i><span>${deep ? "깊게" : "쉽게"}</span></button></div>
-          ${chatMarkup("full", { quick: QUICK, sub: "경영 마이크로디그리", empty: "이 카드에서 막히는 걸 바로 물어봐요. 본문 글자를 긁으면 그 문장으로 물어볼 수 있어요.", ph: "예: 공헌이익이 왜 중요해요?" })}
+          ${chatMarkup("full", { quick: QUICK, sub: "경영 마이크로디그리", ph: "예: 공헌이익이 왜 중요해요?" })}
         </aside>
       </div>
       <button type="button" class="mb-ai-fab" id="mb-ai-fab" aria-controls="mb-ai" aria-expanded="false">AI에게 묻기</button>

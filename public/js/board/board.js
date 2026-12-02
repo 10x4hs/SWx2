@@ -115,7 +115,7 @@ export function mountBoard(root, ctx) {
           <span class="tb-col-act"><button type="button" class="icon-btn sm" data-add="${esc(c.id)}" aria-label="${esc(c.name)}에 할 일 더하기" title="더하기">${icon.plus(15)}</button><button type="button" class="icon-btn sm tb-more" data-colmenu="${esc(c.id)}" aria-label="${esc(c.name)} 칸 메뉴" aria-haspopup="menu">⋯</button></span>
         </header>
         ${S.adding === c.id ? `<form class="tb-add" data-addform="${esc(c.id)}" autocomplete="off"><input class="input sm" name="text" maxlength="200" placeholder="할 일 · Enter (Esc 닫기)" aria-label="${esc(c.name)}에 더할 할 일"></form>` : ""}
-        <div class="tb-body" role="list">${items.map((p) => card(p, t)).join("")}<p class="tb-empty">${c.id === "done" ? "끝낸 카드를 여기로 끌어 오세요" : "비어 있어요"}</p></div>
+        <div class="tb-body" role="list">${items.map((p) => card(p, t)).join("")}<p class="tb-empty">비어 있어요</p></div>
       </section>`;
     }).join("") + (S.cols.length < 8 ? `<button type="button" class="tb-addcol" data-addcol>${icon.plus(14)} 칸 더하기</button>` : "");
     board.scrollLeft = sl;
