@@ -68,7 +68,6 @@ export function mountBoard(root, ctx) {
     return `<section class="panel pp-today">
       <div class="panel-head"><h2 class="h2">오늘 <span class="faint num">${done}/${row.papers.length}편</span></h2><span class="chip">${esc(row.label)}</span></div>
       <div class="pp-today-grid">${row.papers.map((id) => paperCard(paperMeta(idx, id), { big: true })).join("")}</div>
-      <p class="faint pp-legend"><span class="pp-steps"><i class="on"></i><i class="on"></i><i></i></span> 읽기 · 퀴즈 · 3분 설명 — 셋 다 채우면 그 논문 끝</p>
     </section>`;
   }
 
@@ -90,14 +89,14 @@ export function mountBoard(root, ctx) {
       </div>`;
     }).join("");
     return `<section class="panel pp-team">
-      <div class="panel-head"><h2 class="h2">우리 셋</h2><span class="faint">칸 하나 = 논문 하나 · 진할수록 많이 함</span></div>
+      <div class="panel-head"><h2 class="h2">우리 셋</h2></div>
       <div class="pp-mems">${rows}</div>
     </section>`;
   }
 
   function mapPanel(today) {
     return `<section class="panel pp-map">
-      <div class="panel-head"><h2 class="h2">5일 지도</h2><span class="faint">누르면 그 논문 공부 페이지</span></div>
+      <div class="panel-head"><h2 class="h2">5일 지도</h2></div>
       <div class="pp-days">${idx.days.map((d) => `
         <div class="pp-day ${d.day === today ? "today" : d.day < today ? "past" : ""}">
           <div class="pp-day-head"><b>${esc(d.label)}</b><span class="faint">${esc(d.theme)}</span></div>

@@ -20,7 +20,7 @@ export function mountFigs(host, ctx, arg) {
     if (labOpts) mods.length = 0;
     host.innerHTML = `${topbar("", "", crumbs)}
       <div class="figs">
-        <header class="figs-h"><h1>그림 모아 보기</h1><p>${esc(C.name)}에서 글로만은 어려운 곳을 그림으로 설명해요. ${total ? `그림 ${total}개` : ""} · 한 단계씩 넘기거나, 직접 끌어 보거나, 3D 는 돌려 봐요.</p></header>
+        <header class="figs-h"><h1>그림 모아 보기</h1><p>${esc(C.name)}에서 글로만은 어려운 곳을 그림으로 설명해요.${total ? ` 그림 ${total}개` : ""}</p></header>
         ${mods.map(({ m, list }) => `<section class="figs-mod" aria-labelledby="fm-${esc(m.id)}"><h2 id="fm-${esc(m.id)}"><span class="toc-no">${m.no}</span>${esc(m.title)}</h2>
           ${list.map((p) => `${slotHtml(p)}<p class="figs-go"><a href="${C.base}/${m.id}/${p.card}">이 그림이 있는 카드 · ${esc(p.cardTitle)} →</a></p>`).join("")}</section>`).join("")}
         ${lab}

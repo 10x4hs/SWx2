@@ -26,16 +26,15 @@ const srcChips = (src, text) => {
 };
 
 const QUICK = ["이 논문을 처음 보는 사람에게 3문장으로", "핵심 아이디어가 왜 효과가 있어요?", "우리 프로젝트(RGB+열화상 · RKNN)에서 어떻게 써요?", "헷갈리기 쉬운 점 3개만", "지금 읽는 부분을 숫자 예시로"];
-const EMPTY_MINI = "모르는 걸 바로 물어봐요. 본문 글자를 긁으면 그 문장으로 물어볼 수 있어요.", EMPTY_FULL = "무엇이든 물어봐요. 답은 옆 칸에도 똑같이 보여요.";
 const quickHtml = (list) => list.map((q) => `<button type="button" class="chip ppc-q" data-ppc-quick="${esc(q)}">${esc(q)}</button>`).join("");
 
-// opts.quick: 빠른 질문 목록 · opts.sub: 머리 줄 설명 · opts.empty: 빈 대화 안내 · opts.ph: 입력창 안내 · opts.title: 머리 이름
+// opts.quick: 빠른 질문 목록 · opts.sub: 머리 줄 설명 · opts.ph: 입력창 안내 · opts.title: 머리 이름 (빈 대화 안내 글은 뺐어요, 2026-12-02)
 export function chatMarkup(variant, opts = {}) {
   const mini = variant === "mini";
   const quick = typeof opts.quick === "function" ? [] : opts.quick || QUICK;
-  return `<div class="ppc ${mini ? "mini" : ""}" data-ppc="${variant}"${opts.empty ? ` data-ppc-empty="${esc(opts.empty)}"` : ""}>
+  return `<div class="ppc ${mini ? "mini" : ""}" data-ppc="${variant}">
     <div class="ppc-head">${icon.spark(13)} <b>${esc(opts.title || "AI 튜터")}</b><span class="faint" data-ppc-sub>${esc(typeof opts.sub === "string" ? opts.sub : mini ? "읽다가 바로" : "이 논문 자료를 다 읽은 AI 예요")}</span><button type="button" class="ppc-clear" data-ppc-clear title="대화 지우기" aria-label="대화 지우기" hidden>${icon.x(12)}</button></div>
-    <div class="ppc-log" data-ppc-log aria-live="polite"><div class="ppc-empty faint">${esc(opts.empty || (mini ? EMPTY_MINI : EMPTY_FULL))}</div></div>
+    <div class="ppc-log" data-ppc-log aria-live="polite"></div>
     <div class="ppc-quick" data-ppc-quicks>${quickHtml(quick)}</div>
     <form class="ppc-form" data-ppc-form>
       <div class="ppc-quote" data-ppc-quote hidden><span class="ppc-quote-k">인용 중</span><span class="ppc-quote-t" data-ppc-quote-text></span><button type="button" class="ppc-quote-x" data-ppc-quote-x aria-label="인용 빼기" title="인용 빼기">${icon.x(13)}</button></div>
@@ -62,7 +61,6 @@ export function mountChat(root, id, article, decorate = null, opts = {}) {
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(chat.slice(-24))); } catch {} };
   const post = opts.post || ((h) => h);
   const inline = opts.errors === "inline";
-  const emptyOf = (p) => p.dataset.ppcEmpty || (p.dataset.ppc === "mini" ? EMPTY_MINI : EMPTY_FULL); // chatMarkup 의 opts.empty 를 그대로 (다시 그려도 안내가 바뀌지 않게)
   const errHtml = () => (err ? `<div class="ppc-err" role="alert"><b>답을 받지 못했어요</b><p>${esc(err)}</p></div>` : "");
 
   function bot(m, i, live) {
@@ -76,7 +74,7 @@ export function mountChat(root, id, article, decorate = null, opts = {}) {
     panels.forEach((p) => {
       const log = $("[data-ppc-log]", p);
       const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-      log.innerHTML = html || `<div class="ppc-empty faint">${esc(emptyOf(p))}</div>`;
+      log.innerHTML = html;
       if (stick || streamingIdx < 0) log.scrollTop = log.scrollHeight;
       if (decorate && streamingIdx < 0) log.querySelectorAll(".ppc-msg.assistant .ppc-bub").forEach((x) => decorate(x)); // 다 받은 답에도 용어 밑줄
       $("[data-ppc-clear]", p).hidden = !chat.length && !err;

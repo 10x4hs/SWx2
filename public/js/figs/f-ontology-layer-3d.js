@@ -32,7 +32,6 @@ export default {
   aspect: 0.66,
   aspectNarrow: 1.2,
   steps: STEPS,
-  hint: "끌어서 돌려 보세요",
   async mount(stage, f) {
     const ro = readout(f.controls());
     let S = null;

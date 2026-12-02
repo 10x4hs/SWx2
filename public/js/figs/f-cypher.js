@@ -79,7 +79,6 @@ export default {
   aspectNarrow: 600 / 380, // 폰: 그래프 아래에 표 · 막대
 
   steps: (o) => (STEPS[o.mode] || STEPS.match).map((s) => s.cap),
-  hint: "한 조각씩 넘겨 보세요",
   mount(stage, f) {
     const mode = STEPS[f.opts.mode] ? f.opts.mode : "match", steps = STEPS[mode];
     const s = svg(stage, f.narrow ? 380 : W, f.narrow ? 600 : H, mode === "path" ? "노트 N12 에서 고리처럼 넓어지는 가변 길이 경로와 최단 경로" : "Cypher MATCH 패턴이 속성 그래프에서 맞는 모양을 찾는 그림");

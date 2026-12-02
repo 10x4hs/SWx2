@@ -198,7 +198,7 @@ export function mount(root, ctx, r) {
   // 숨긴 페이지
   async function fillHidden() {
     const box = $("#s-hidden", pane), ids = ctx.me.hidden_pages || [];
-    if (!ids.length) { box.innerHTML = `<p class="set-empty">숨긴 페이지가 없어요. 친구 페이지를 우클릭 → '내 화면에서 숨기기'로 숨길 수 있어요.</p>`; return; }
+    if (!ids.length) { box.innerHTML = `<p class="set-empty">숨긴 페이지가 없어요.</p>`; return; }
     let pages = [];
     try { pages = (await api.pages()).pages || []; } catch {}
     if (!alive || !box.isConnected) return;

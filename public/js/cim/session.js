@@ -95,7 +95,6 @@ export function mountSession(host, r, env) {
       if (!p) return go(4);
       host.innerHTML = `<div class="c-session">${head(`4 떠올리기 · ${T.i + 1} / ${T.cards.length}`)}<div id="c-step" class="c-recall">
         <p class="c-qmeta">${esc(chLabel(chOf(p.key)))} · 핵심 ${p.n}</p><h2>${esc(p.t)}</h2>
-        <p class="c-recall-hint">무슨 내용이었는지 먼저 떠올려 보세요.</p>
         <div class="c-reveal" ${revealed ? "" : "hidden"}><div class="c-box tip"><span class="bl">한 줄</span><p>${esc(summary(p))}</p></div></div>
         <div class="c-navrow c-col2">${revealed ? `<button type="button" class="c-btn press" data-rc="0">다시 볼게요</button><button type="button" class="c-btn lime press" data-rc="1">기억났어요</button>` : `<button type="button" class="c-btn dark press wide" data-reveal>눌러서 확인</button>`}</div></div></div>`;
       setAi(aiCard(p, chLabel(chOf(p.key))));

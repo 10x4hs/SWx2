@@ -45,7 +45,6 @@ export default {
   aspect: WIDE.H / WIDE.W,
   aspectNarrow: NARROW.H / NARROW.W,
   steps: () => CAPS,
-  hint: "아래 d 다이얼을 움직여 보세요",
   mount(stage, f) {
     const { W, H, POS, POOL, CH } = f.narrow ? NARROW : WIDE;
     const s = svg(stage, W, H, "노드 A, B, C, D 와 링크 A→B, B→C, C→A, D→C. 점수가 링크를 따라 흐르는 PageRank 그림");

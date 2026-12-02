@@ -46,13 +46,11 @@ export function dashHtml(idx, st, mins) {
       <span class="mb-lbl">이번 주 공부</span>
       <p class="mbd-big">${M.weekMin}<small>분 / 목표 ${M.goal}분 (주 5일)</small></p>
       ${bars(M.week.map((d) => ({ v: d.min, x: dow(d.day), now: d.day === M.today, title: `${d.day} · ${d.min}분` })), wmax, mins)}
-      <p class="mbd-note">가로선 = 하루 목표 ${mins}분 · 끝낸 카드 · 케이스 · 문제의 시간이 쌓여요</p>
     </div>
     <div class="mbd mbd-fc">
       <span class="mb-lbl">복습 예보</span>
       <p class="mbd-big">${M.fc[0].n}<small>장 오늘${M.fc[0].n > reviewLimit(mins) ? ` · 하루 ${reviewLimit(mins)}장까지` : ""}</small></p>
       ${bars(M.fc.map((d, i) => ({ v: d.n, top: d.n || "", x: i === 0 ? "오늘" : i === 1 ? "내일" : dow(d.day), now: i === 0, title: `${d.day} · ${d.n}장` })), fmax)}
-      <p class="mbd-note">오늘 칸에는 밀린 카드도 들어 있어요</p>
     </div>
     <div class="mbd mbd-fin">
       <div><span class="mb-lbl">다 끝나는 날 (예상)</span>
@@ -66,7 +64,7 @@ export function dashHtml(idx, st, mins) {
       <div class="mbd-h"><span class="mb-lbl">24주 기록</span><span class="mb-k dim">공부한 날 <b>${M.studiedDays}</b>일 · 연속 <b>${M.streak}</b>일</span></div>
       <div class="mbd-grid" role="img" aria-label="최근 24주 동안 공부한 날 ${M.studiedDays}일, 연속 ${M.streak}일">${M.heat.map((h) => `<i class="${lvl(h.min)}"${h.min >= 0 ? ` title="${h.day} · ${h.min}분"` : ""}></i>`).join("")}</div>
       <div class="mbd-leg"><span>24주 전</span><span class="mbd-sc">적게 <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> 목표 ${mins}분 이상</span><span>이번 주</span></div>
-      <div class="mbd-wk"><div class="mbd-h"><span class="mb-k dim">주마다 공부한 분</span><span class="mb-k dim">가로선 = 주 목표 ${M.goal}분</span></div>
+      <div class="mbd-wk"><div class="mbd-h"><span class="mb-k dim">주마다 공부한 분</span></div>
         ${bars(M.weeks.map((v, i) => ({ v, x: i === 0 ? "24주 전" : i === 23 ? "이번 주" : "", now: i === 23, title: `${24 - i === 1 ? "이번 주" : `${24 - i - 1}주 전`} · ${v}분` })), Math.max(M.goal, ...M.weeks), M.goal)}</div>
     </div>
     <div class="mbd mbd-mods">
@@ -109,7 +107,6 @@ export function mountHome(host, ctx) {
         </div>
         <div class="mb-pick" id="mb-pick" hidden></div>
         <div class="mb-hud bottom">
-          <span class="mb-k dim mb-hint">끌어서 둘러보기 · 눌러서 고르기</span>
           ${NAV("map")}
           <div class="mb-today">
             <div class="mb-today-top"><span class="mb-mono">TODAY</span><span class="mb-k" id="mb-tdue">${dueTxt()}</span></div>

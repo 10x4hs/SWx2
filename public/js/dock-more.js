@@ -54,10 +54,8 @@ function rows() {
 }
 
 function draw(p) {
-  const what = off.length && locked.length ? "Dock 에서 뺀 앱과 아직 잠긴 앱이에요. 잠긴 앱은 사용 신청을 하면 관리자가 열어 줘요."
-    : off.length ? "Dock 에서 뺀 앱이에요. 눌러서 열거나 Dock 에 다시 둘 수 있어요."
-    : "아직 잠긴 앱이에요. 사용 신청을 하면 관리자가 확인하고 열어 줘요.";
-  p.innerHTML = `<header class="dm-head"><h2 id="dock-more-t">더보기</h2><p>${what}</p></header>
+  const what = locked.length ? "잠긴 앱은 사용 신청을 하면 관리자가 열어 줘요." : ""; // 뺀 앱 설명은 뺐어요 (2026-12-02)
+  p.innerHTML = `<header class="dm-head"><h2 id="dock-more-t">더보기</h2>${what ? `<p>${what}</p>` : ""}</header>
     <ul class="dm-list">${offRows()}${rows()}</ul>
     ${off.length ? `<a class="dm-ask" href="#/settings/screen">Dock 에 보일 앱 고르기 →</a>` : ""}${locked.length ? `<a class="dm-ask" href="#/room/help">관리자에게 물어보기 →</a>` : ""}`;
 }

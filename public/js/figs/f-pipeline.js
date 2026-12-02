@@ -34,7 +34,6 @@ export default {
   aspect: 330 / 580,
   aspectNarrow: 470 / 380,
   steps: STEPS.map((s) => s.cap),
-  hint: "마지막 단계에서 커밋을 넣어 보세요",
   mount(stage, f) {
     const nar = !!f.narrow, W = nar ? 380 : 580, H = nar ? 470 : 330;
     const s = svg(stage, W, H, "커밋이 빌드, 테스트, 스테이징, 출시 버튼을 지나 운영으로 가는 파이프라인");

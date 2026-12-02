@@ -85,14 +85,14 @@ function mountList(root, ctx, r) {
     const el = $("#ck-sum", root), items = S.list || [];
     const total = sumMins(items), done = sumMins(items.filter((p) => p.done)), noTime = items.filter((p) => !p.mins).length;
     if (!items.length) { el.innerHTML = ""; return; }
-    if (!total) { el.innerHTML = `<span class="faint">예상 시간을 고르면 여기에 합계가 떠요</span>`; return; }
+    if (!total) { el.innerHTML = ""; return; }
     el.innerHTML = `<b class="ck-sum-t">총 ${esc(hm(total))}</b><span class="ck-sum-d">${done ? `끝냄 ${esc(hm(done))}` : "아직 끝낸 시간 없음"}</span>${total - done ? `<span class="ck-sum-l">남음 ${esc(hm(total - done))}</span>` : `<span class="ck-sum-l ok">다 끝냈어요</span>`}${noTime ? `<span class="faint">시간 없는 할 일 ${noTime}개</span>` : ""}`;
   }
   function drawChart() {
     drawSum();
     const items = S.list || [];
     $("#ck-donut", root).innerHTML = prioDonut(items, { size: 188, time: true });
-    $("#ck-legend", root).innerHTML = items.length ? prioLegend(items) + `<p class="faint ck-tip">진한 색 = 끝낸 몫 · 1순위가 가장 급해요 · 알약을 누르면 펼쳐져요</p>` : `<p class="faint ck-tip">할 일을 적고 우선순위(1~5)와 예상 시간을 고르면 색으로 쌓여요.</p>`;
+    $("#ck-legend", root).innerHTML = items.length ? prioLegend(items) : "";
   }
   // 못함 표시 켜기/끄기 — 켜면 끝냄은 꺼져요
   async function setMissed(p, on) {
@@ -112,7 +112,7 @@ function mountList(root, ctx, r) {
         ${prioPill(p)}${hoursPill(p)}${moreBtn(p.text)}
         <button type="button" class="icon-btn sm gl-del" data-del="${esc(p.id)}" aria-label="지우기">${icon.x(14)}</button>
       </li>`;
-    }).join("") : `<li class="gl-empty"><p>${S.day >= ymd(today()) ? "해야 할 일을 적어 보세요." : "이날은 할 일이 없었어요."}</p><p class="faint">시간이 정해진 일정은 캘린더의 하루 계획표에 적어요.</p></li>`;
+    }).join("") : `<li class="gl-empty"><p>${S.day >= ymd(today()) ? "할 일이 없어요." : "이날은 할 일이 없었어요."}</p></li>`;
     drawChart();
   }
   async function load() {

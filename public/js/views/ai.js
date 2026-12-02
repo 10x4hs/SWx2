@@ -74,7 +74,6 @@ export function mount(root, ctx, r) {
             <textarea id="q" rows="1" maxlength="4000" placeholder="궁금한 걸 물어보세요. [[노트 제목]]을 쓰면 그 노트를 읽고 답해요." aria-label="질문"></textarea>
             <button class="send" type="submit" id="send" aria-label="보내기">${icon.arrowRight(18)}</button>
           </div>
-          <p class="composer-hint"><kbd>Enter</kbd> 보내기 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 줄바꿈 · 사진은 붙여넣기 · AI 가 필요하면 웹을 찾아봐요 · 답은 틀릴 수 있어요</p>
         </form>
       </section>
     </div>`;

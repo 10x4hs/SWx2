@@ -97,7 +97,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export default {
   aspect: H / W,
   steps: (o) => STEPS[modeOf(o)].map((s) => s.cap),
-  hint: "",
   mount(stage, f) {
     const mode = modeOf(f.opts), steps = STEPS[mode];
     const s = svg(stage, W, H, "회의 노트 120자를 칸에 한 글자씩 놓고, 조각(청크)을 색칠한 그림");

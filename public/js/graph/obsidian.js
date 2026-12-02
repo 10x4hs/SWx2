@@ -43,7 +43,7 @@ export function mountGraph(host, { data, types, onOpen, onMenu, onClick, onBlank
           <label class="og-row">선 두께<input type="range" min=".3" max="3" step=".1" data-p="line"><output></output></label>
           <label class="og-row">이름 보이는 확대<input type="range" min=".2" max="2.5" step=".1" data-p="fade"><output></output></label>
         </details>
-        ${legend?.length ? `<details open class="og-legend"><summary>관계</summary><ul>${legend.map((l) => `<li><svg width="28" height="8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4" stroke="${esc(l.color)}" stroke-width="2"${l.dash ? ` stroke-dasharray="${l.dash.join(" ")}"` : ""}/></svg>${esc(l.label)}</li>`).join("")}<li class="og-legend-ai"><b>AI</b> AI 가 정한 관계 · 우클릭으로 바꿔요</li></ul></details>` : ""}
+        ${legend?.length ? `<details class="og-legend"><summary>관계</summary><ul>${legend.map((l) => `<li><svg width="28" height="8" aria-hidden="true"><line x1="1" y1="4" x2="27" y2="4" stroke="${esc(l.color)}" stroke-width="2"${l.dash ? ` stroke-dasharray="${l.dash.join(" ")}"` : ""}/></svg>${esc(l.label)}</li>`).join("")}<li class="og-legend-ai"><b>AI</b> AI 가 정한 관계</li></ul></details>` : ""}
         <details><summary>힘</summary>
           <label class="og-row">가운데로 모이는 힘<input type="range" min="0" max="3" step=".1" data-p="center"><output></output></label>
           <label class="og-row">밀어내는 힘<input type="range" min=".2" max="3" step=".1" data-p="repel"><output></output></label>

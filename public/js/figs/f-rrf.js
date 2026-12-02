@@ -50,7 +50,6 @@ export default {
   aspect: H / W,
   aspectNarrow: HN / WN, // 좁은 칸: 두 목록을 위에 나란히, 합친 순위는 아래에
   steps: (o) => stepsFor(o.mode).map((s) => s.cap),
-  hint: "아래 다이얼을 움직여 보세요",
   mount(stage, f) {
     const mode = f.opts.mode === "alpha" ? "alpha" : "rrf", STEPS = stepsFor(mode), LAST = STEPS.length - 1, AM = mode === "alpha";
     // 판 배치: 넓으면 왼쪽 두 목록 · 오른쪽 합친 순위, 좁으면(폰) 위에 두 목록 나란히 · 아래 합친 순위 — 글씨가 커져요

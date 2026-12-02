@@ -33,7 +33,7 @@ export function mount(root, ctx, r) {
       <p class="faint dr-fr-sub">서로 수락한 친구는 내가 '공개'로 둔 날의 일기를 지난 날까지 모두 볼 수 있어요.</p>
       <ul class="dr-fr-list">${others.map((m) => `<li><span class="dr-fr-n">${nm(m)}<small>@${esc(m.username)}</small></span><button type="button" class="btn sm ghost" data-unlink="${esc(m.id)}" data-name="${nm(m)}">끊기</button></li>`).join("")}
         ${invites.outgoing.map((m) => `<li class="wait"><span class="dr-fr-n">${nm(m)}<small>@${esc(m.username)} · 수락 기다리는 중</small></span><button type="button" class="btn sm ghost" data-unlink="${esc(m.id)}">취소</button></li>`).join("")}
-        ${others.length || invites.outgoing.length ? "" : `<li class="faint">아직 일기 친구가 없어요. 아이디로 초대해 보세요.</li>`}</ul>
+        ${others.length || invites.outgoing.length ? "" : `<li class="faint">아직 일기 친구가 없어요.</li>`}</ul>
       <form class="dr-invite" id="dr-invite"><input class="input" id="dr-invite-in" name="username" maxlength="20" placeholder="친구 아이디 (예: gyk)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="초대할 친구 아이디" required><button class="btn sm accent" id="dr-invite-b">초대</button></form>
     </section>`;
 
@@ -126,7 +126,7 @@ export function mount(root, ctx, r) {
         cells += fut ? `<span class="g fut" style="grid-column:${wk + 1};grid-row:${k + 1}"></span>`
           : `<a class="g${cls}${ds === day ? " sel" : ""}" href="${href(who, ds)}" style="grid-column:${wk + 1};grid-row:${k + 1}" title="${tip}" aria-label="${tip}"></a>`;
       }
-      $("#dr-grass", root).innerHTML = `<div class="dr-grass-wrap"><div class="dr-grass">${cells}</div></div><p class="dr-key faint"><i class="g m3"></i>쓴 날 <i class="g ${who === me ? "m3 priv" : "lock"}"></i>비공개${who === me ? " (나만)" : ""}</p>`;
+      $("#dr-grass", root).innerHTML = `<div class="dr-grass-wrap"><div class="dr-grass">${cells}</div></div>`;
       // 좁은 화면(폰 세로)에선 1년 표가 옆으로 넘쳐요 → 고른 날이 보이는 쪽으로 밀어 둬요 (1월부터 보이면 오늘이 화면 밖이었어요)
       const wrap = $("#dr-grass .dr-grass-wrap", root), sel = wrap?.querySelector(".g.sel");
       if (wrap && sel && wrap.scrollWidth > wrap.clientWidth) wrap.scrollLeft = Math.max(0, sel.getBoundingClientRect().left - wrap.getBoundingClientRect().left - wrap.clientWidth * 0.7);

@@ -57,22 +57,20 @@ export function center(cx, cy, { big, unit = "", cap = "", sub = "", size = 84, 
 }
 
 // 숫자 판 — 넓은 화면: 링 오른쪽에 세로로. rows = [{ label, value, sub }]
-export function figsSide(x, y, { title, note, rows, key }) {
+export function figsSide(x, y, { title, rows }) {
   let s = `<text class="ch-title" x="${x}" y="${y}" font-size="26">${esc(title)}</text>`;
-  if (note) s += `<text class="ch-note" x="${x}" y="${y + 28}" font-size="14.5">${esc(note)}</text>`;
-  let yy = y + (note ? 76 : 50);
+  let yy = y + 50;
   // 한 줄: 이름 · 설명 / 아래 줄: 큰 숫자
   for (const r of rows) {
     s += `<text class="ch-fl" x="${x}" y="${yy}" font-size="15">${esc(r.label)}<tspan class="ch-fs" font-size="14" dx="8">${esc(r.sub || "")}</tspan></text>
       <text class="ch-fv${r.none ? " none" : ""}" x="${x}" y="${yy + 40}" font-size="${r.none ? 28 : 40}">${esc(r.value)}</text>`;
     yy += 76;
   }
-  if (key) s += intensityKey(x, yy - 14, 1);
   return s;
 }
 
 // 숫자 판 — 좁은 화면: 링 아래에 세 칸으로 (글자는 화면에서 줄어드니 조금 크게)
-export function figsBelow(y, W, { rows, key }) {
+export function figsBelow(y, W, { rows }) {
   const n = rows.length, cw = (W - 40) / n;
   let s = "";
   rows.forEach((r, i) => {
@@ -81,17 +79,9 @@ export function figsBelow(y, W, { rows, key }) {
       <text class="ch-fv${r.none ? " none" : ""}" x="${x}" y="${y + 46}" font-size="${r.none ? 32 : 42}">${esc(r.value)}</text>
       <text class="ch-fs" x="${x}" y="${y + 76}" font-size="19">${esc(r.short || r.sub || "")}</text>`;
   });
-  if (key) s += intensityKey(26, y + 118, 1.35);
   return s;
 }
 
-// 진하기 범례: 하루 실행률 0% → 100%
-export function intensityKey(x, y, k = 1) {
-  const w = 26 * k, h = 12 * k, g = 4 * k;
-  const cells = [0, 0.25, 0.5, 0.75, 1].map((p, i) => `<rect x="${f2(x + i * (w + g))}" y="${f2(y)}" width="${f2(w)}" height="${f2(h)}" rx="${f2(3 * k)}" style="${mix(p)}"/>`).join("");
-  const x2 = x + 5 * (w + g) + 6 * k;
-  return `<g class="ch-key">${cells}<text class="ch-fs" x="${f2(x2)}" y="${f2(y + h - 1)}" font-size="${f2(14 * k)}">하루 실행률 0 → 100%</text></g>`;
-}
 
 // 글자 폭 어림 (한글은 1em, 숫자·영문은 0.6em)
 export const fw = (s, size) => [...String(s)].reduce((w, c) => w + (/[ㄱ-힣]/.test(c) ? 1 : c === " " ? 0.3 : 0.6), 0) * size;

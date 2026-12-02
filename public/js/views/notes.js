@@ -136,16 +136,7 @@ export function mount(root, ctx, r) {
       <div class="ed-body"><div class="ed-inner" style="max-width:520px;padding-top:8vh">
         <span class="eyebrow">// Brain</span>
         <h2 class="h1 vault-title">Obsidian<br><span class="muted">Everything I learn, in one tree</span></h2>
-        <div class="md muted">
-          <ul>
-            <li>Write like Notion. Type <code>/</code> for headings, lists, to-dos, code, pages and AI blocks.</li>
-            <li><code>[[Page title]]</code> links pages. A missing title becomes a new page when you open it.</li>
-            <li>Every page can hold pages. Put new pages under one of the five concepts in <a href="#/brain">Obsidian</a>.</li>
-            <li><code>#tag</code> groups pages in the left panel. <b>Backlinks</b> show who points here.</li>
-            <li><kbd>${/Mac/.test(navigator.platform) ? "⌘" : "Ctrl"} K</kbd> finds anything, or creates it.</li>
-            <li>Pages are private. The other two only see charts.</li>
-          </ul>
-        </div>
+        <p class="muted">Pages are private. The other two only see charts.</p>
         <div class="row"><button class="btn accent" type="button" id="empty-new">${icon.plus(15)}New page</button><button class="btn ghost" type="button" id="empty-daily">Today's daily page</button></div>
       </div></div>`;
     $("#empty-new", root).addEventListener("click", () => createNote(ctx, ""));
@@ -193,9 +184,9 @@ export function mount(root, ctx, r) {
         </div>`}
         <div class="ed-meta">
           ${n.kind === "database" ? "" : `<div class="row" style="justify-content:space-between;align-items:center"><div class="eyebrow">Pages · ${S.children.length}</div>${own ? `<button class="btn ghost sm" type="button" id="ed-newpage">${icon.plus(13)}Page</button>` : ""}</div>
-          <div class="pages" id="ed-pages">${S.children.length ? S.children.map((c) => `<a href="#/notes/${c.id}"><span class="pg-ic">📄</span><b>${esc(c.title)}</b></a>`).join("") : `<span class="faint" style="font-size:13px">Add pages inside this one to split it up.</span>`}</div>`}
+          <div class="pages" id="ed-pages">${S.children.length ? S.children.map((c) => `<a href="#/notes/${c.id}"><span class="pg-ic">📄</span><b>${esc(c.title)}</b></a>`).join("") : `<span class="faint" style="font-size:13px">No pages yet.</span>`}</div>`}
           <div class="eyebrow" id="ed-back-h">${S.backlinks.length} backlink${S.backlinks.length === 1 ? "" : "s"}</div>
-          <div class="backlinks" id="ed-back-list">${S.backlinks.length ? S.backlinks.map((b) => `<a href="#/notes/${b.id}"><b>📄 ${esc(b.title)}</b><span>${hiTitle(plain(b.snippet).slice(0, 150), n.title)}</span></a>`).join("") : `<span class="faint" style="font-size:13px">Nothing links here yet. Write <code>[[${esc(n.title)}]]</code> in another page.</span>`}</div>
+          <div class="backlinks" id="ed-back-list">${S.backlinks.length ? S.backlinks.map((b) => `<a href="#/notes/${b.id}"><b>📄 ${esc(b.title)}</b><span>${hiTitle(plain(b.snippet).slice(0, 150), n.title)}</span></a>`).join("") : `<span class="faint" style="font-size:13px">Nothing links here yet.</span>`}</div>
           <div id="ed-outline"></div>
         </div>
       </div></div>`;

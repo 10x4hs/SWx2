@@ -82,7 +82,7 @@ export function mountPad(host, ctx, { onPickWho } = {}) {
         <div class="pad-memo-head"><b>메모</b><span class="pad-scope">나만 봐요</span><span class="pad-status" id="pad-status" aria-live="polite">${status()}</span>
           <button type="button" class="icon-btn sm" id="pad-memo-x" aria-label="메모 닫기">${icon.x(14)}</button></div>
         <textarea class="pad-paper" id="pad-paper" spellcheck="false" placeholder="생각나는 대로 적어요. 할 일 · 아이디어 · 오늘 배운 것…">${esc(memo.text)}</textarea>
-        <div class="pad-memo-foot"><span class="faint num" id="pad-len">${memo.text.length.toLocaleString()}자</span><span class="faint">⌘S 바로 저장</span><span class="grow"></span>
+        <div class="pad-memo-foot"><span class="faint num" id="pad-len">${memo.text.length.toLocaleString()}자</span><span class="grow"></span>
           <button type="button" class="btn ghost sm" id="pad-to-note">${icon.notes(13)} 노트로 보내기</button></div>
       </section>`;
     const ta = memoWrap.querySelector("#pad-paper");

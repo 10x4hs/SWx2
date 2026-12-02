@@ -43,7 +43,7 @@ export function mountChat(el, env) {
       <button class="rm-newpill" id="rm-newpill" type="button" hidden>새 메시지 ↓</button>
       <div class="rm-typing" id="rm-typing" hidden aria-live="polite"><span class="rm-ai-av">${icon.spark(13)}</span><span id="rm-typing-t"></span><i class="typing"><span></span><span></span><span></span></i></div>
       <form class="rm-compose" id="rm-compose" autocomplete="off">
-        <div class="rm-chip" id="rm-chip" hidden role="listbox" aria-label="부를 사람"><span id="rm-chip-list"></span><span class="faint">Tab · ↑↓ 로 고르기</span></div>
+        <div class="rm-chip" id="rm-chip" hidden role="listbox" aria-label="부를 사람"><span id="rm-chip-list"></span></div>
         <div class="rm-compose-box">
           <button class="icon-btn sm rm-attach" type="button" id="rm-attach" title="사진 · 영상 보내기 (끌어다 놓기 · 붙여넣기도 돼요)" aria-label="사진 · 영상 보내기">${icon.image(16)}</button>
           <input type="file" id="rm-file" accept="${[...IMG_TYPES, ...VID_TYPES].join(",")}" multiple hidden>
@@ -149,7 +149,7 @@ export function mountChat(el, env) {
     if (!arr.length) {
       // 문의방엔 AI 가 끼지 않아요 — 회원과 관리자(HSK · GYK)만
       const help = room().startsWith("help:"), forAdmin = help && room() !== "help:" + me();
-      msgsEl.innerHTML = `<div class="rm-empty"><span class="rm-ai-av lg">${icon.spark(18)}</span><p><b>아직 메시지가 없어요.</b><br>${forAdmin ? "첫 메시지를 보내 보세요. 이 방은 이 회원과 관리자만 봐요." : help ? "궁금한 걸 남기면 관리자(HSK · GYK)가 답해요." : `첫 인사를 남겨 보세요. <b>@${esc(aiName())}</b> 를 부르면 AI가 끼어들어요.`}</p></div>`;
+      msgsEl.innerHTML = `<div class="rm-empty"><span class="rm-ai-av lg">${icon.spark(18)}</span><p><b>아직 메시지가 없어요.</b>${forAdmin ? "<br>이 방은 이 회원과 관리자만 봐요." : help ? "<br>관리자(HSK · GYK)가 답해요." : ""}</p></div>`;
       return;
     }
     const stick = nearBottom();

@@ -61,7 +61,6 @@ body:has(.host-svm) .bg { opacity: .12; filter: blur(2px) grayscale(1); }
 .sv[data-v="apx"] #sv-findbtn { display: none; }
 .sv-find input { width: 160px; height: 30px; padding: 0 26px 0 10px; border-radius: 6px; border: 1px solid var(--sv-line); background: var(--sv-card); color: var(--sv-ink); font: var(--fs-md) var(--sv-sans); }
 .sv-find input:focus { outline: none; border-color: var(--sv-lime); }
-.sv-find kbd { position: absolute; right: 8px; font-size: var(--fs-2xs); color: var(--sv-sub); pointer-events: none; }
 .sv-line { height: 2px; position: sticky; top: 56px; z-index: 19; }
 .sv-line i { display: block; height: 2px; background: var(--sv-lime); transform-origin: 0 50%; transform: scaleX(0); transition: transform .2s linear; }
 .sv:not([data-v="read"]) .sv-line { display: none; }
@@ -110,7 +109,6 @@ body:has(.host-svm) .bg { opacity: .12; filter: blur(2px) grayscale(1); }
 .sv-qin > .sv-mono { color: var(--sv-lime-text); font-size: var(--fs-xl); }
 .sv-qin input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--sv-ink); font: var(--fs-lg) var(--sv-sans); outline: none; }
 .sv-qin input::placeholder { color: var(--sv-sub); }
-.sv-qin kbd { font-size: var(--fs-2xs); color: var(--sv-sub); }
 .sv-qlist { display: flex; flex-direction: column; max-height: 560px; overflow-y: auto; }
 .sv-qwrap { border-top: 1px solid var(--sv-soft); }
 .sv-qwrap:first-child { border-top: 0; }

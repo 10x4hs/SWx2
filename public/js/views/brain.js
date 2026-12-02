@@ -26,7 +26,6 @@ export function update(r) { inst?.update(r); }
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = MAC ? "⌘" : "Ctrl+";
-const coarse = () => matchMedia("(pointer: coarse)").matches;
 const low = (s) => String(s || "").trim().toLowerCase();
 const INTRO = [
   { t: "빈 곳 우클릭 = 새 노드 · ⋯ = 고치기", d: "노드를 고르거나 목록에서 ⋯ 를 누르면 이름 바꾸기 · 하위 노드 · 옮기기 · 지우기예요. 폰은 빈 곳을 길게 눌러 새 노드를 만들어요." },
@@ -78,15 +77,12 @@ export function mount(root, ctx, r) {
   const relRow = (a, b) => tree?.relOf?.get(pairKey(a, b)) || null;
   const menu = { ctx, open: (p) => openNode(p.id), undo: us, stay: true, links: (n) => directLinks(n.id) };
 
-  // ---------- 아래 한 줄 도움말 ----------
-  const hintBase = () => (coarse()
-    ? `빈 곳 길게 누르기: 새 노드 · ⋯: 고치기 · 두 번 누르기: 들어가기`
-    : `빈 곳 우클릭: 새 노드 · ⋯: 고치기 · 두 번 클릭: 들어가기 · ${MOD}Z: 되돌리기`);
+  // ---------- 아래 한 줄: 노드를 골랐을 때만 (이름 + ⋯ 메뉴). 늘 떠 있던 조작 안내는 뺐어요 (2026-12-02) ----------
   function hint(sel) {
     const el = $("[data-hint]", root); if (!el) return;
     el.classList.toggle("on", !!sel);
     // 고른 노드의 ⋯ = 노드 우클릭과 같은 메뉴 (폰 · 키보드도 그래프 노드를 고칠 수 있게)
-    el.innerHTML = sel ? `<b>${esc(sel.title)}</b> 골랐어요 — 다른 노드를 누르면 연결돼요 · Esc 취소<button type="button" class="hint-more" data-node-more aria-haspopup="menu" aria-label="${esc(sel.title)} 메뉴">⋯ 메뉴</button>` : esc(hintBase());
+    el.innerHTML = sel ? `<b>${esc(sel.title)}</b> 골랐어요<button type="button" class="hint-more" data-node-more aria-haspopup="menu" aria-label="${esc(sel.title)} 메뉴">⋯ 메뉴</button>` : "";
   }
 
   // ---------- 그리기 ----------
@@ -117,7 +113,7 @@ export function mount(root, ctx, r) {
     saveView(); graph?.(); drawnSig = sig; drawnLevel = focus;
     graph = mountGraph($("[data-graph]", root), {
       data: L.data, types: L.types, scope: "brain",
-      empty: coarse() ? "여기를 길게 눌러서 첫 노드를 만들어요" : "여기를 우클릭해서 첫 노드를 만들어요",
+      empty: "아직 노드가 없어요",
       prefs: { ...(ctx.me.graph_prefs || {}), open: false },
       savePrefs: async (p) => { try { const res = await api.updateMe({ graph_prefs: { ...p, open: ctx.me.graph_prefs?.open } }); ctx.me.graph_prefs = res.user.graph_prefs; } catch {} },
       select: true, initial: viewOf(focus),

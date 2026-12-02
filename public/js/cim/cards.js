@@ -9,7 +9,6 @@ export function mountCards(host) {
   let deck = shuffle(N), known = 0, again = 0, busy = false;
   host.innerHTML = `<div class="c-exam"><div class="c-shead"><a class="c-ghost press" href="#/cim/exam">← 시험</a><span class="num" id="ct-left"></span></div>
       <h1>숫자 외우기</h1>
-      <p class="c-lead">먼저 떠올리고, 눌러서 확인해요. 오른쪽으로 밀면 알아요, 왼쪽은 다시.</p>
       <div class="ct-deck" id="ct-deck"></div>
       <div class="c-col2"><button type="button" class="c-btn press" data-fc="0">다시 <span class="num" id="ct-u">0</span></button><button type="button" class="c-btn lime press" data-fc="1">알아요 <span class="num" id="ct-k">0</span></button></div>
       <details class="c-strat"><summary>숫자 전체 보기</summary><div class="c-tw"><table class="c-tbl"><tbody>${N.map((x) => `<tr><td>${esc(x.q)}</td><td><b>${esc(x.a)}</b>${x.rev ? ` <span class="c-tag">개정 확인</span>` : ""}</td></tr>`).join("")}</tbody></table></div>

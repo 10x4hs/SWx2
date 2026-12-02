@@ -59,7 +59,6 @@ function stepsFor() {
 export default {
   aspect: H / W,
   steps: () => stepsFor().map((s) => s.cap),
-  hint: "주황 점을 끌어 보세요",
   mount(stage, f) {
     const STEPS = stepsFor(), LAST = STEPS.length - 1, D = data(), pts = D.pts;
     const s = svg(stage, W, H, "원점을 지나는 무작위 선으로 점들을 통에 나누는 LSH 그림");

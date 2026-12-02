@@ -47,11 +47,11 @@ export function mountPaper(root, ctx, id) {
     if (rd) {
       const on = !!me()?.checks?.[id]?.read;
       rd.classList.toggle("on", on);
-      rd.innerHTML = on ? `${icon.check(16)} 다 읽었어요 <span class="faint">· 다시 누르면 취소</span>` : `다 읽었어요 — 읽기 체크`;
+      rd.innerHTML = on ? `${icon.check(16)} 다 읽었어요` : `다 읽었어요 — 읽기 체크`;
       rd.disabled = ended();
     }
     const ex = $("#pp-ex-manual", view);
-    if (ex) { const on = !!me()?.checks?.[id]?.explain; ex.textContent = on ? "✓ 3분 설명 체크됨 (다시 누르면 취소)" : "AI 없이 직접 체크 — 소리 내어 3분 설명했어요"; ex.classList.toggle("on", on); ex.disabled = ended(); }
+    if (ex) { const on = !!me()?.checks?.[id]?.explain; ex.textContent = on ? "✓ 3분 설명 체크됨" : "AI 없이 직접 체크 — 소리 내어 3분 설명했어요"; ex.classList.toggle("on", on); ex.disabled = ended(); }
     paintNotes();
   }
 
@@ -136,8 +136,7 @@ export function mountPaper(root, ctx, id) {
   }
   // 용어는 본문에서 바로(점선 밑줄 → 설명 카드). 여기는 한 번에 훑어보는 목록만, 접어서
   function terms() {
-    return sec("terms", "용어 모아 보기", `<p class="faint pp-terms-hint">본문의 <span class="pp-term demo">점선 밑줄</span>에 마우스를 올리거나 누르면 그 자리에서 설명이 떠요.</p>
-      <details class="pp-terms-all" data-noterm><summary>이 논문 용어 <span class="num" id="pp-terms-n">${(c.glossary || []).length}</span>개 모두 보기</summary>
+    return sec("terms", "용어 모아 보기", `<details class="pp-terms-all" data-noterm><summary>이 논문 용어 <span class="num" id="pp-terms-n">${(c.glossary || []).length}</span>개 모두 보기</summary>
         <dl class="pp-terms" id="pp-terms-list">${(c.glossary || []).map((g) => `<div><dt>${esc(g.term)}</dt><dd>${rich(g.easy)}</dd></div>`).join("")}</dl></details>
       <button type="button" class="pp-bigcheck" id="pp-read-btn">다 읽었어요 — 읽기 체크</button>`);
   }
@@ -178,7 +177,6 @@ export function mountPaper(root, ctx, id) {
   function quiz() {
     const qs = c.quiz || [];
     return sec("quiz", `퀴즈 · ${qs.length}문제`, `
-      <p class="faint">4개 이상 맞히면 퀴즈 칸이 자동으로 채워져요. 고르면 바로 정답과 이유가 보여요.</p>
       <ol class="pp-quiz" id="pp-quiz">${qs.map((q, i) => `
         <li class="pp-q" data-q="${i}"><p class="pp-q-t">${rich(q.q)}</p>
           <div class="pp-opts">${q.choices.map((ch, j) => `<button type="button" class="pp-opt" data-q="${i}" data-o="${j}"><span class="pp-opt-k">${"ABCD"[j]}</span>${rich(ch)}</button>`).join("")}</div>
@@ -200,7 +198,7 @@ export function mountPaper(root, ctx, id) {
       </div>
       <div id="pp-ex-result"></div>
       <button type="button" class="pp-linkbtn" id="pp-ex-manual"></button>
-      <details class="pp-script"><summary>모범 대본 보기 <span class="faint">(먼저 직접 해 보고 열어요)</span></summary>${paras(c.script_3min)}</details>`);
+      <details class="pp-script"><summary>모범 대본 보기</summary>${paras(c.script_3min)}</details>`);
   }
   function notes() {
     return sec("notes", "한 줄 정리", `<p class="faint">내가 이해한 걸 한 줄로. 셋이 서로 봐요.</p><div id="pp-notes"></div>`);

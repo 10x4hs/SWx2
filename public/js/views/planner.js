@@ -40,7 +40,6 @@ export function mount(root, ctx, r) {
           <textarea id="pl-q" rows="1" maxlength="4000" placeholder="무엇을 계획할까요? 시간·목표·시험일을 적어 주면 더 정확해요" aria-label="계획 요청"></textarea>
           <button class="send" type="submit" id="pl-send" aria-label="보내기">${icon.arrowRight(18)}</button>
         </div>
-        <p class="composer-hint"><kbd>Enter</kbd> 보내기 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 줄바꿈 · 제안된 계획은 눌러서 한 번에 넣어요</p>
       </form>
     </div>`;
   const inner = $("#pl-inner", root), body = $("#pl-body", root), q = $("#pl-q", root);
@@ -60,7 +59,7 @@ export function mount(root, ctx, r) {
   function planCard(plan, idx) {
     const l = SCOPES.find(([k]) => k === plan.scope)[1];
     return `<div class="pl-plan glass" data-plan="${idx}">
-      <div class="pl-plan-h"><b>${icon.plans(14)} ${l} 계획 제안 · ${plan.items.length}개</b><span class="faint">체크를 풀면 빼요</span></div>
+      <div class="pl-plan-h"><b>${icon.plans(14)} ${l} 계획 제안 · ${plan.items.length}개</b></div>
       <ul>${plan.items.map((it, i) => `<li><label><input type="checkbox" checked data-item="${i}"><span>${esc(it.text)}</span>${it.start ? `<em>${esc(it.start)}</em>` : ""}${it.mins ? `<em>${it.mins}분</em>` : ""}</label></li>`).join("")}</ul>
       <div class="row" style="justify-content:flex-end;gap:6px"><button type="button" class="btn sm accent" data-add="${idx}">${icon.plus(14)}${l} 계획에 넣기</button></div>
     </div>`;

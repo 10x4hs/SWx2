@@ -36,7 +36,6 @@ export function mountPractice(host, ctx, modId, day) {
       <header class="mb-bar">${back(`#/mba/${esc(modId)}`, "모듈로")}<span class="mb-mono dim">MODULE ${esc(m.no)}</span><span class="mb-k">${esc(m.title)}</span><span class="mb-mono">PRACTICE</span><span class="mb-sp"></span><span class="mb-k" id="mb-score">${score()}</span></header>
       <div class="mb-today-wrap">
         <section class="mb-thead"><span class="mb-mono dim">PRACTICE · ${list.length}</span><h1>${d ? `${d}일차 연습문제` : "연습문제 전체"}</h1>
-          <p class="mb-plan-y">답을 먼저 내고, 풀이는 그다음에 봐요. 틀린 문제는 풀이를 덮고 내일 다시 풀어 보면 가장 오래 남아요.</p>
           <nav class="mb-seg" aria-label="날짜별 문제">${[`<a class="mb-chip sm ${!d ? "on" : ""}" href="#/mba/${esc(modId)}/practice">전체</a>`, ...days.map((x) => `<a class="mb-chip sm ${x === d ? "on" : ""}" href="#/mba/${esc(modId)}/practice/${x}">${x}일차</a>`)].join("")}</nav></section>
         ${list.length ? `<ol class="mb-probs">${list.map((p, i) => `<li class="mb-prob" data-pid="${esc(p.id)}" data-i="${i}">${probHtml(p, i)}</li>`).join("")}</ol>` : `<p class="mb-empty">이 날에는 연습문제가 없어요.</p>`}
         <div class="mb-endbar"><a class="mb-btn ghost" href="#/mba/${esc(modId)}">모듈로</a>${nextDay ? `<a class="mb-btn" href="#/mba/${esc(modId)}/practice/${nextDay}">${nextDay}일차 문제</a>` : `<a class="mb-btn" href="#/mba/today">오늘 화면으로</a>`}</div>

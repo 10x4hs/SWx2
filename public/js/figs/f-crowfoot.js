@@ -29,7 +29,6 @@ export default {
   aspect: 360 / 600,
   aspectNarrow: 330 / 380,
   steps: STEPS.map((s) => s.cap),
-  hint: "아래 단추로 관계를 바꿔 보세요",
   mount(stage, f) {
     const nar = !!f.narrow, W = nar ? 380 : 600, H = nar ? 330 : 360;
     const s = svg(stage, W, H, "두 개체 상자를 잇는 선 끝의 까마귀 발 기호와 예시 행");

@@ -45,7 +45,6 @@ export default {
   aspect: H / W,
   aspectNarrow: 0.75, // 폰: 원점 둘레만 크게 (글자가 작아지지 않게)
   steps: (o) => (STEPS[o.mode] || STEPS.cos).map((s) => s.cap),
-  hint: "화살표 끝의 점을 끌어 보세요",
   mount(stage, f) {
     const mode = STEPS[f.opts.mode] ? f.opts.mode : "cos", steps = STEPS[mode];
     const s = svg(stage, W, H, "두 화살표 A, B 와 그 사이의 관계를 보여 주는 좌표 평면");

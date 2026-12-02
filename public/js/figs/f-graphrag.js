@@ -72,7 +72,6 @@ export default {
   aspect: 380 / 600,
   aspectNarrow: 560 / 380,
   steps: (o) => (STEPS[o.mode] || STEPS.index).map((s) => s.cap),
-  hint: "한 단계씩 넘겨 보세요",
   mount(stage, f) {
     const mode = STEPS[f.opts.mode] ? f.opts.mode : "index";
     return mode === "global" ? mountGlobal(stage, f) : mountGraph(stage, f, mode);

@@ -41,7 +41,6 @@ export function mountCard(host, ctx, modId, cardId) {
           ${at("end")}
           <section class="bk-check" aria-labelledby="bk-check-h">
             <h2 id="bk-check-h">떠올리기</h2>
-            <p class="bk-hint">위를 보지 않고 한두 줄로 적어요. 꺼내 보는 연습이 다시 읽기보다 오래 남아요 (Roediger &amp; Karpicke, 2006).</p>
             <p><b>${md(c.recall.q)}</b></p>
             <textarea class="dv-plan-in" id="dv-recall" aria-label="떠올리기 답" placeholder="보지 않고 한두 줄로 적어 보세요"></textarea>
             <div class="bk-row-acts"><button class="dv-pbtn" id="dv-recall-b" aria-expanded="false">적었어요 · 답 보기</button></div>
@@ -51,7 +50,7 @@ export function mountCard(host, ctx, modId, cardId) {
           <footer class="bk-src"><p class="bk-src-h">출처 · 2026-10-15 확인</p><p class="dv-src">${srcList(c.sources)}</p></footer>
         </article>
       </div>
-      ${drawerMarkup({ id: "bk-ai", title: `AI 튜터 · ${C.tutor}`, level: true, body: chatMarkup("full", { quick: C.quickCard, sub: `지금 카드 · ${c.title}`, empty: "이 카드에서 막히는 걸 물어봐요. 본문을 긁으면 그 문장으로 물어볼 수 있어요. ‘그림으로 보여 줘’ 하면 그림을 띄워 줘요.", ph: C.ph }) })}
+      ${drawerMarkup({ id: "bk-ai", title: `AI 튜터 · ${C.tutor}`, level: true, body: chatMarkup("full", { quick: C.quickCard, sub: `지금 카드 · ${c.title}`, ph: C.ph }) })}
       ${nextBar({ id: "dv-done", label: wasRead ? "다시 읽었어요" : "다 읽었어요", sub: go.sub, back: `<span class="bk-left">${prev ? `<a class="bk-back" href="${C.base}/${modId}/${prev.id}">← 이전</a>` : `<a class="bk-back" href="${C.base}/${modId}">← 모듈</a>`}<button type="button" class="bk-ai-btn" id="bk-ai-open" aria-expanded="false" aria-controls="bk-ai">AI 튜터</button></span>` })}`;
     const top = $(".dv-top", host), bar = $(".bk-progress", host); if (top && bar) top.appendChild(bar); // 쪽 진도 선은 위 띠 맨 아래에 (띠가 두 줄이 돼도 딱 붙게)
     stops.push(mountSlots($("#dv-read", host)));

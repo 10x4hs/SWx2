@@ -79,7 +79,6 @@ body:has(.host-mba) .bg { opacity: .12; filter: blur(2px) grayscale(1); }
 .mb-state { margin: 0; max-width: 380px; font: 500 13.5px/1.7 var(--mb-ko); color: var(--mb-ink2); }
 .mb-hud-r { display: flex; align-items: center; gap: 18px; }
 .mb-hud-r b { color: var(--mb-ink); font-weight: 600; }
-.mb-hint { line-height: 1.7; max-width: 140px; }
 .mb-pick { position: absolute; left: 28px; top: 120px; width: min(360px, calc(100% - 56px)); padding: 22px; border-radius: 18px; background: rgba(10,11,13,.94); box-shadow: inset 0 0 0 1px var(--mb-line2); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: mbIn .3s var(--mb-ease); }
 .mb-pick-top, .mb-pick-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .mb-pick h2 { margin: 12px 0 0; font: 700 32px/1.12 var(--mb-ko); letter-spacing: -.03em; }
@@ -523,7 +522,6 @@ li.mb-it.lec a { display: grid; gap: 3px; min-width: 0; text-decoration: none; }
   .mb-hud.top { position: absolute; }
   .mb-state { display: none; }
   .mb-hud.bottom { flex-direction: column; align-items: stretch; }
-  .mb-hint { display: none; }
   .mb-nav { justify-content: center; }
   .mb-today { width: auto; }
   .mb-pick { top: 72px; left: 16px; width: calc(100% - 32px); }

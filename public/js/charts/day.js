@@ -48,10 +48,8 @@ export function dayClock(d, { wide = true } = {}) {
     const rL = ro + 34, colR = cx + ro + 64, colL = cx - ro - 64, top = 22, bottom = H - 16, gap = 24;
     const L = [], R = [];
     blocks.forEach((b, i) => { const m = (b.a0 + b.a1) / 2, [x, y] = polar(cx, cy, rL, m); (x >= cx ? R : L).push({ b, i, m, y0: y }); });
-    let dropped = 0;
     for (const [side, right] of [[R, true], [L, false]]) {
-      const { keep, dropped: dr } = spread(side, top, bottom, gap);
-      dropped += dr;
+      const { keep } = spread(side, top, bottom, gap); // 칸이 모자라 뺀 이름표는 링에 올리면 보여요
       for (const p of keep) {
         const [ax, ay] = polar(cx, cy, ro + 3, p.m), [ex, ey] = polar(cx, cy, ro + 20, p.m);
         const col = right ? colR : colL, lx = right ? col - 10 : col + 10;
@@ -60,7 +58,6 @@ export function dayClock(d, { wide = true } = {}) {
           <text x="${f2(right ? col + 8 : col - 8)}" y="${f2(p.y + 5)}" text-anchor="${right ? "start" : "end"}" font-size="15"><tspan class="tm">${esc(p.b.time)}</tspan> ${esc(cut(p.b.title, 13))}</text></g>`;
       }
     }
-    if (dropped) labels += `<text class="ch-fs" x="${W - 8}" y="${H - 2}" text-anchor="end" font-size="13.5">이름표 ${dropped}개는 칸이 모자라 뺐어요 · 링에 올리면 보여요</text>`;
   } else if (blocks.length) {
     // 좁은 화면: 링 위에 번호, 아래에 두 줄씩 번호 설명
     blocks.forEach((b, i) => {
@@ -75,8 +72,6 @@ export function dayClock(d, { wide = true } = {}) {
     });
     H = y0 + rows * 36;
   }
-  const empty = blocks.length ? "" : `<text class="ch-fs" x="${cx}" y="${cy + ro + 44}" text-anchor="middle" font-size="${wide ? 15 : 19}">${d.drag ? "링을 끌어서 할 일을 넣어 보세요" : "시간표에 할 일을 넣으면 시계에 놓여요"}</text>`;
-  if (!blocks.length) H = cy + ro + 60;
 
   // 날짜 줄 (홈 Day 쪽): 시계 판 안 위쪽에 ‹ 10월 16일 금 › — 홈 위쪽 메모장 · 인사말에 가리지 않는 자리. 오늘이 아니면 아래에 '오늘로'
   let nav = "";
@@ -95,7 +90,7 @@ export function dayClock(d, { wide = true } = {}) {
       <circle class="ch-hit" cx="${cx}" cy="${cy}" r="${g.r}" stroke-width="${g.sw + 8}"/>
       ${s}
     </g>
-    ${ticks}${labels}${legend}${empty}${d.hand === false ? "" : hand}
+    ${ticks}${labels}${legend}${d.hand === false ? "" : hand}
     ${center(cx, cy - (wide ? 12 : 24), { ...c, size: 88, k: wide ? 1 : 1.3 })}
     ${nav}
   </svg>`;

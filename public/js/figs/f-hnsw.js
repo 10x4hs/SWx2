@@ -91,7 +91,6 @@ export default {
   aspect: 0.66,
   aspectNarrow: 0.95,
   steps: (o) => (o.mode === "nsw" ? STEPS_NSW : STEPS_FULL),
-  hint: "끌어서 돌려 보세요",
   async mount(stage, f) {
     const nsw = f.opts.mode === "nsw";
     const G = build(), q = pickQuery(G);

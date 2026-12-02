@@ -74,7 +74,7 @@ export function mountChapter(host, ctx, bookId, chId) {
   const sw = () => `<button type="button" class="ez-link" id="bk-deep" aria-pressed="${deep}" title="켜면 수식 · 원어 용어 · 논문 근거 · 코드가 본문에 들어와요"><span class="ez-sw ${deep ? "on" : ""}" aria-hidden="true"><i></i></span><span class="ez-sw-t">${deep ? "깊게" : "쉽게"}</span></button>`;
   host.innerHTML = `<div class="ezw bk${deep ? " deep" : ""}">${bar("", { ...BAR, right: sw() })}<main class="ez"><p class="ez-loading">불러오는 중…</p></main></div>`;
   const portal = document.createElement("div"); portal.className = "ezw ez-portal";
-  const chatOpts = { level: deep ? "deep" : "easy", quick: QUICK, sub: "AI 공부책", empty: "모르는 걸 바로 물어봐요. 장 제목 옆 '물어보기'를 눌러도 돼요. 깊게 스위치가 켜져 있으면 수식까지 답해요.", ph: "예: 어텐션이 정확히 뭐예요?", stream: (id, msgs, ev, sig, level) => streamBookAsk(bookId, chId, msgs, ev, sig, level) };
+  const chatOpts = { level: deep ? "deep" : "easy", quick: QUICK, sub: "AI 공부책", ph: "예: 어텐션이 정확히 뭐예요?", stream: (id, msgs, ev, sig, level) => streamBookAsk(bookId, chId, msgs, ev, sig, level) };
   portal.innerHTML = `<button type="button" class="ez-ai-fab" id="ez-ai-fab" aria-expanded="false" aria-controls="ez-ai"><img class="ez-ai-logo" src="/img/claude.svg" alt="" width="20" height="20">AI에게 물어보기</button>
     <aside class="ez-ai" id="ez-ai" aria-label="AI 튜터" hidden><div class="ez-ai-head"><img class="ez-ai-logo" src="/img/claude.svg" alt="" width="18" height="18"><b>AI 튜터</b><span id="bk-ai-sub">${deep ? "깊게 모드 — 수식까지" : "쉽게 모드"}</span><button type="button" class="ez-link" id="ez-ai-x">닫기</button></div>${chatMarkup("mini", chatOpts)}</aside>`;
   document.body.append(portal); stops.push(() => portal.remove());
@@ -180,7 +180,7 @@ export function mountReview(host, ctx) {
     const [idx, st] = await Promise.all([idxB(), api.booksState()]);
     let pool = st.due.length ? st.due : st.items.filter((r) => r.stage < 4).map((r) => ({ book: r.book, chapter: r.chapter }));
     if (!pool.length) pool = st.items.map((r) => ({ book: r.book, chapter: r.chapter }));
-    if (!pool.length) { box.innerHTML = `<h2>아직 읽은 장이 없어요.</h2><p>한 장을 끝까지 읽고 "복습 예약하기"를 누르면, 하루 뒤부터 여기서 퀴즈를 다시 풀어요.</p><a class="ez-btn primary" href="#/books">책장</a>`; return; }
+    if (!pool.length) { box.innerHTML = `<h2>아직 읽은 장이 없어요.</h2><a class="ez-btn primary" href="#/books">책장</a>`; return; }
     const books = new Map(); await Promise.all([...new Set(pool.map((p) => p.book))].map((b) => bookOf(b).then((d) => books.set(b, d)).catch(() => null)));
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     let qs = pool.flatMap(({ book, chapter }) => { const c = books.get(book)?.chapters.find((x) => x.id === chapter); if (!c) return []; return shuffle(c.sections.flatMap((s) => s.body.filter((b) => b.t === "quiz"))).slice(0, 3).map((q) => ({ id: key(book, chapter), book, chapter, title: `${books.get(book).title} · ${plain(c.title)}`, q })); });
@@ -234,7 +234,7 @@ export function mountWords(host, ctx) {
       $("#bk-wl", main).innerHTML = list.length ? `<dl>${list.map((w) => `<dt>${esc(w.term)}${w.en ? ` <i>${esc(w.en)}</i>` : ""}</dt><dd>${inline(w.easy)}${w.deep ? `<span class="bk-wdeep">${inline(w.deep)}</span>` : ""}<a class="bk-wfrom" href="${esc(w.href)}">${esc(w.book)} · ${esc(w.ch)}</a></dd>`).join("")}</dl>` : `<p class="faint">${onlyRead ? "아직 읽은 장이 없어요. 한 장을 읽으면 여기에 낱말이 쌓여요." : "찾는 말이 없어요."}</p>`;
       $("#bk-wn", main).textContent = `${list.length}개`;
     };
-    main.innerHTML = `<section class="ez-hero"><p class="ez-kicker">내 용어 사전</p><h1>읽은 장에서 만난 말, <span id="bk-wn"></span></h1><p class="ez-lead">쉬운 뜻 아래에 정확한 뜻(깊게)이 같이 있어요. 낱말을 누르면 나온 장으로 가요.</p>
+    main.innerHTML = `<section class="ez-hero"><p class="ez-kicker">내 용어 사전</p><h1>읽은 장에서 만난 말, <span id="bk-wn"></span></h1><p class="ez-lead">쉬운 뜻 아래에 정확한 뜻(깊게)이 같이 있어요.</p>
       <div class="ez-row"><input type="search" id="bk-ws" class="bk-search" placeholder="낱말 찾기" aria-label="낱말 찾기"><label class="bk-only"><input type="checkbox" id="bk-only" ${onlyRead ? "checked" : ""}> 읽은 장의 말만</label></div></section><section class="ez-sec ez-words" id="bk-wl"></section>`;
     $("#bk-ws", main).addEventListener("input", (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
     $("#bk-only", main).addEventListener("change", (e) => { onlyRead = e.target.checked; draw(); });

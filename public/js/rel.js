@@ -126,7 +126,7 @@ export function openInbox(ctx, { undo = null, onChange = null, tab = "suggested"
         <div class="rs-btns">${cur === "auto" ? `<button type="button" class="btn sm" data-act="ok">맞아요</button><button type="button" class="btn sm ghost" data-act="other">바꾸기</button><button type="button" class="btn sm ghost danger" data-act="no">되돌리기</button>`
           : `<button type="button" class="btn sm accent" data-act="ok">확정</button><button type="button" class="btn sm ghost" data-act="other">다른 종류</button><button type="button" class="btn sm ghost danger" data-act="no">거절</button>`}</div></li>`;
     };
-    el.innerHTML = head + `<ul class="rs-list">${rows.length ? rows.map(item).join("") : `<p class="faint rs-empty">${cur === "auto" ? "AI 가 정한 관계가 없어요." : "새 제안이 없어요. 노트를 쓰면 AI 가 가끔 찾아 줘요."}</p>`}</ul>`;
+    el.innerHTML = head + `<ul class="rs-list">${rows.length ? rows.map(item).join("") : `<p class="faint rs-empty">${cur === "auto" ? "AI 가 정한 관계가 없어요." : "새 제안이 없어요."}</p>`}</ul>`;
   }
   async function act(id, kind, at) {
     const r = rows.find((x) => x.id === id); if (!r) return;

@@ -29,10 +29,6 @@ export function map(host, r, env) {
       <span class="ps-k">${t.order.length} · 익힘 ${t.order.length ? Math.round((k / t.order.length) * 100) : 0}%</span>
     </a>`; }).join("")}
     <div class="ps-tile ps-legend">
-      <span class="ps-k">LEGEND</span>
-      <span>● 점 하나 = 기법 한 장</span>
-      <span><b class="ps-acc">●</b> 익힌 기법 · ● 아직</span>
-      <span>오늘 복습할 카드는 지도 위에서 깜빡여요</span>
       <span class="ps-legend-go"><a href="#/psy/quiz">QUIZ</a> · <a href="#/psy/spar">SPAR</a> · <a href="#/psy/v">VIDEO</a></span>
     </div>
   </div>`;

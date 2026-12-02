@@ -23,7 +23,6 @@ export default {
   aspect: 360 / 640,
   aspectNarrow: 580 / 380,
   steps: STEPS,
-  hint: "아래 단추로 두 세계를 바꿔 보세요",
   mount(stage, f) {
     const nar = !!f.narrow, W = nar ? 380 : 640, H = nar ? 580 : 360;
     const s = svg(stage, W, H, "작은 지식 저장소에 같은 질문을 했을 때 닫힌 세계와 열린 세계의 답");
