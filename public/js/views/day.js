@@ -113,9 +113,13 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
       </div>
       <div class="pager">
         <div class="who-switch dp-who" role="tablist" aria-label="누구의 하루를 볼까요">${ctx.users.map((u) => `<button type="button" role="tab" data-dpwho="${u.id}" aria-selected="${u.id === who}" style="--c:${esc(u.color)}" title="${esc(u.display_name)}${u.id !== me.id && u.plans_open === false ? " · 비공개" : ""}">${avatar(u, "sm")}${esc(u.username.toUpperCase())}</button>`).join("")}</div>
-        <a class="icon-btn sm" href="#/calendar/${ymd(addDays(date, -1))}" aria-label="전날">${icon.left(16)}</a>
-        <a class="icon-btn sm" href="#/calendar/${ymd(addDays(date, 1))}" aria-label="다음날">${icon.right(16)}</a>
+        <span class="dp-step">
+          <a class="icon-btn sm" href="#/calendar/${ymd(addDays(date, -1))}" aria-label="전날">${icon.left(16)}</a>
+          <a class="btn ghost sm dp-today" href="#/calendar/${tk}"${isToday ? ' aria-current="date"' : ""}>오늘</a>
+          <a class="icon-btn sm" href="#/calendar/${ymd(addDays(date, 1))}" aria-label="다음날">${icon.right(16)}</a>
+        </span>
         <label class="icon-btn sm dp-pick" aria-label="날짜 고르기">${icon.calendar(15)}<input type="date" id="dp-date" value="${day}"></label>
+        <nav class="seg sm dp-zoom" aria-label="크게 보기"><a href="#/calendar/m/${day.slice(0, 7)}">월</a><a href="#/calendar/year/diary/${day.slice(0, 4)}">연</a></nav>
       </div>
     </header>
     <div id="dp-aic"></div>
