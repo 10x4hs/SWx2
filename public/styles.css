@@ -1232,6 +1232,11 @@ a.btn { text-decoration: none; }
 /* 그날 한 페이지 */
 .cal-page { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; scroll-margin-top: 12px; } /* 한 칸 — 안의 긴 줄(친구 이름 칩 등)이 카드를 화면 밖으로 넓히지 못하게 */
 .cd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+/* Plan 하루 보기 (2026-12-02): 위 머리줄(뒤로 · Plan · 같은 날짜 · 월/연)을 없애고 하루 카드 머리 한 줄에 모았어요 — ‹ 오늘 › · 날짜 고르기 · 월 · 연 */
+.cal-view[data-mode="day"] > .vhead { display: none; }
+.dp-step { display: inline-flex; align-items: center; gap: 2px; }
+.dp-today[aria-current="date"] { visibility: hidden; } /* 오늘이면 왼쪽 '오늘' 표시와 겹치니 자리만 지켜요 */
+.dp-zoom a { padding: 4px 10px; font-size: var(--fs-sm); border-radius: 8px; }
 .cd-rel { display: inline-block; font-size: var(--fs-sm); font-weight: 650; color: var(--ink-3); margin-bottom: 4px; }
 .cd-rel.now { color: var(--on-ink); background: var(--ink); padding: 2px 8px; border-radius: 99px; }
 .cd-date { margin: 0; font: 700 22px/1.2 var(--font-display, var(--font)); }
