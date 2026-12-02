@@ -22,14 +22,6 @@ const greet = (h) => (h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? 
 const daysLeft = (key) => Math.max(0, Math.ceil((periodEnd(key) - Date.now()) / 864e5));
 const PAGES = [{ key: "all", label: "All" }, { key: "month", label: "Month" }, { key: "week", label: "Week" }, { key: "day", label: "Day" }, { key: "team", label: "Trio" }, { key: "check", label: "CheckList" }];
 
-// 아래 범례 — 페이지마다 같은 문법, 말만 조금씩
-const LEGEND = {
-  all: ["진한 색 = 이룬 목표", "옅은 색 = 이미 지난 시간", "회색 = 남은 목표"],
-  month: ["진한 색 = 이룬 목표 · 다 한 날", "옅을수록 = 덜 한 날 · 지난 시간", "회색 = 남은 목표 · 빈 날"],
-  week: ["진한 색 = 이룬 목표 · 다 한 날", "옅을수록 = 덜 한 날 · 지난 시간", "회색 = 남은 목표 · 빈 날"],
-  day: ["진한 색 = 끝낸 일", "옅은 색 = 아직 안 한 일", "색 = 종류 (영어 · 공부 · 휴식 · 일 · 운동) · 이름표 점 = 우선순위"],
-  check: ["진한 색 = 끝낸 할 일", "옅은 색 = 남은 할 일", "색 = 우선순위 (1순위 → 5순위)"],
-};
 // 계획 이름으로 종류를 짐작해요 → 하루 링 조각 색. 못 맞추면 '그 밖'(내 색)
 const CATS = [
   ["eng", /영어|english|회화|단어|토익|toeic|speaking|리스닝|듣기/i],
@@ -40,9 +32,6 @@ const CATS = [
 ];
 export const catOf = (text) => (CATS.find(([, re]) => re.test(text || "")) || ["other"])[0];
 const CAT_LABEL = { eng: "영어", paper: "공부 · 논문", rest: "휴식", work: "일 · 사업", health: "운동", other: "그 밖" };
-const HINT = { all: "링을 누르면 그 기간 목표 · 오늘은 하루 계획표", check: "도넛 · 요일을 누르면 체크리스트로", month: "누르면 이번 달 목표", week: "누르면 이번 주 목표", day: "누르면 시간 순 하루 계획표" };
-// 마우스가 있는 컴퓨터에선 오늘 링을 끌어서 계획을 넣을 수 있어요 (ring-drag.js)
-const DRAG_HINT = { all: "오늘 링을 끌면 계획 넣기 · 링을 누르면 그 기간 목표", day: "링을 끌면 계획 넣기 · ‹ › 다른 날 · 누르면 그날 하루 계획표" };
 const canDrag = () => !!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
 // Day 쪽 시계의 날짜 (‹ ›) — 마지막에 고른 날을 이 기기에 기억하고, 그날이 지났으면 오늘부터
 const DAY_KEY = "trio-home-day";
@@ -136,13 +125,13 @@ export function mount(root, ctx) {
     line.dataset.page = pk;
     line.style.setProperty("--kc", COLOR[pk]);
     if (S.tip) { line.innerHTML = `<span>${esc(S.tip.text)}</span>${S.tip.go ? `<span class="fl-go">${esc(S.tip.go)}</span>` : ""}`; return; }
-    if (it) { line.innerHTML = `<span class="fl-key">${esc(it.en)}</span><span>${it.total ? `${pct(it.value)}% 달성` : "목표 없음"} · ${pct(it.time)}% 지남 · ${esc(gapText(it))}</span><span class="fl-go">${mine() ? (it.key === "day" && canDrag() ? "끌면 계획 넣기 · 눌러서 하루 계획표 →" : "눌러서 계획 →") : "눌러서 하루 보기 →"}</span>`; return; }
+    if (it) { line.innerHTML = `<span class="fl-key">${esc(it.en)}</span><span>${esc([it.total ? `${pct(it.value)}% 달성` : "목표 없음", `${pct(it.time)}% 지남`, gapText(it)].filter(Boolean).join(" · "))}</span><span class="fl-go">${mine() ? (it.key === "day" && canDrag() ? "끌면 계획 넣기 · 눌러서 하루 계획표 →" : "눌러서 계획 →") : "눌러서 하루 보기 →"}</span>`; return; }
     if (pk === "team") {
-      line.innerHTML = `${ctx.users.map((u, i) => `<span class="key"><i class="k-done" style="background:var(--m${i % 3})"></i>${esc(u.username.toUpperCase())}</span>`).join("")}<span class="key"><i class="k-todo"></i>회색 = 남은 계획</span><span class="faint">공부 시간 = 집중 + 영어 · 숫자는 셋 다, 글은 나만</span>`;
+      line.innerHTML = ctx.users.map((u, i) => `<span class="key"><i class="k-done" style="background:var(--m${i % 3})"></i>${esc(u.username.toUpperCase())}</span>`).join(""); // 누가 무슨 색인지만
       return;
     }
-    const [a, b, c] = LEGEND[pk];
-    line.innerHTML = `<span class="key"><i class="k-done"></i>${a}</span><span class="key"><i class="k-past"></i>${b}</span><span class="key"><i class="k-todo"></i>${c}</span>${pk === "day" ? `<span class="key"><i class="k-now"></i>바늘 = 지금</span>` : ""}<span class="faint">${mine() ? (canDrag() && DRAG_HINT[pk]) || HINT[pk] : S.closed ? "이 친구는 계획표를 공개하지 않았어요 (비공개)" : "링을 누르면 친구의 하루 계획표 · 조각은 그 계획 하나"}</span>`;
+    // 늘 떠 있던 범례 · 조작 안내는 뺐어요 (2026-12-02) — 링에 올렸을 때의 한 줄만 남아요
+    line.innerHTML = !mine() && S.closed ? `<span class="faint">이 친구는 계획표를 공개하지 않았어요 (비공개)</span>` : "";
   }
 
   // 체크리스트 쪽: 오늘 할 일을 얼마나 했는지 (우선순위 색 도넛) + 이번 주 날마다 + 남은 할 일
