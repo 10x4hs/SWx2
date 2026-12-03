@@ -370,9 +370,9 @@ try {
       const pending = ((await (await lc.request.get(BASE + "/api/features", { headers: H })).json()).pending || []).includes(reqF);
       await lp.keyboard.press("Escape"); await sleep(250);
       const closed = await lp.evaluate(() => !document.querySelector("#dock-more-pop") && document.activeElement?.id === "dock-more-btn");
-      // 이름: Dock 'Plan' → 화면 제목 Plan · 'Message' → Message
+      // 이름: Dock 'Plan' → 그 화면 탭 줄 이름 Plan (2026-12-02 머리줄의 'Plan' 글씨는 뺐어요) · 'Message' → 화면 제목 Message
       await lp.goto(BASE + "/#/calendar"); await sleep(1800);
-      const planT = await lp.evaluate(() => [document.querySelector('#dock-list [data-nav="calendar"]')?.dataset.tip, document.querySelector(".cal-view .eyebrow")?.textContent.trim()]);
+      const planT = await lp.evaluate(() => [document.querySelector('#dock-list [data-nav="calendar"]')?.dataset.tip, document.querySelector('.home-tabs[data-home="plan"] nav')?.getAttribute("aria-label")]);
       await lp.goto(BASE + "/#/room"); await sleep(1800);
       const roomT = await lp.evaluate(() => [document.querySelector('#dock-list [data-nav="room"]')?.dataset.tip, document.querySelector("#main h1")?.textContent.trim()]);
       const sameName = planT[0] === planT[1] && roomT[0] === roomT[1];
