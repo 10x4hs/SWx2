@@ -1237,6 +1237,10 @@ a.btn { text-decoration: none; }
 .dp-step { display: inline-flex; align-items: center; gap: 2px; }
 .dp-today[aria-current="date"] { visibility: hidden; } /* 오늘이면 왼쪽 '오늘' 표시와 겹치니 자리만 지켜요 */
 .dp-zoom a { padding: 4px 10px; font-size: var(--fs-sm); border-radius: 8px; }
+/* 사람이 여럿이면 오른쪽 줄(사람 · ‹ 오늘 › · 📅 · 월 연)이 길어져요 → 제목은 한 글자씩 눌리지 않고, 모자라면 오른쪽 줄이 제목 아래로 내려가요 (2026-12-04) */
+.cal-page .cd-head { flex-wrap: wrap; row-gap: 10px; }
+.cal-page .cd-head > div:first-child { flex: 1 1 15em; min-width: 0; }
+.cal-page .cd-head .pager { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; min-width: 0; }
 .cd-rel { display: inline-block; font-size: var(--fs-sm); font-weight: 650; color: var(--ink-3); margin-bottom: 4px; }
 .cd-rel.now { color: var(--on-ink); background: var(--ink); padding: 2px 8px; border-radius: 99px; }
 .cd-date { margin: 0; font: 700 22px/1.2 var(--font-display, var(--font)); }
