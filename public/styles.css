@@ -1833,6 +1833,23 @@ a.btn { text-decoration: none; }
 .pl-plan label:hover { background: var(--hover); } .pl-plan label span { flex: 1; } .pl-plan label em { font: 500 var(--fs-sm) var(--mono); color: var(--ink-3); }
 .pl-plan input { accent-color: var(--ink); width: 15px; height: 15px; }
 .pl-added a { color: var(--ink); }
+/* 내 패턴 (2026-12-04): AI 에게 준 지난 기록 요약을 접어 두고, 제안 항목 아래에 근거 한 줄 */
+.pl-why { display: block; margin-top: 1px; font-size: var(--fs-xs); color: var(--ink-3); }
+.pl-basis { font-size: var(--fs-sm); text-align: left; }
+.pl-basis summary { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; border: 1px solid var(--glass-edge); color: var(--ink-2); font-weight: 600; cursor: pointer; list-style: none; }
+.pl-basis summary::-webkit-details-marker { display: none; }
+.pl-basis summary::after { content: "›"; color: var(--ink-3); transition: transform .15s var(--ease); }
+.pl-basis[open] summary::after { transform: rotate(90deg); }
+.pl-basis summary:hover, .pl-basis[open] summary { color: var(--ink); }
+.pl-basis dl { margin: 8px 0 2px; display: grid; gap: 2px; line-height: 1.5; }
+.pl-basis dt { margin-top: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); }
+.pl-basis dd { margin: 0; color: var(--ink-2); }
+.pl-hero .pl-basis { width: 100%; max-width: 520px; text-align: center; }
+.pl-hero .pl-basis dl { text-align: left; }
+.pl-hero .pl-plan { width: 100%; max-width: 520px; text-align: left; }
+.pl-total { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.pl-plan-h { gap: 10px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .pl-basis summary::after { transition: none; } }
 .pl-compose { padding: 10px 20px 16px; }
 .pl-box { max-width: 760px; margin: 0 auto; display: flex; align-items: flex-end; gap: 6px; padding: 8px 8px 8px 16px; border-radius: 22px; }
 .pl-box:focus-within { border-color: var(--ink-3); }

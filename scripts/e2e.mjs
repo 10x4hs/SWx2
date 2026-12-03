@@ -46,6 +46,7 @@ import { readE2E } from "./e2e-read.mjs";
 import { gestE2E } from "./e2e-gest.mjs";
 import { lazyE2E } from "./e2e-lazy.mjs";
 import { homesE2E } from "./e2e-homes.mjs";
+import { plannerE2E } from "./e2e-planner.mjs";
 import { portraitE2E } from "./e2e-portrait.mjs";
 import { section, count, aiMock, writeSummary } from "./lib/sections.mjs";
 
@@ -872,6 +873,11 @@ try {
     await sec("homes", async () => {
     errs = [];
     await homesE2E({ p, go, ok, tv, w, h, getErrs: () => errs });
+    });
+    // ---------- ㉝ 계획 AI — 내 패턴으로 짜기 (2026-12-04, scripts/e2e-planner.mjs) — 첫 화면의 패턴 · 초안 카드 · '내일 계획 짜줘' 는 AI 없이 바로 · 내일 계획에 넣기 ----------
+    await sec("planner", async () => {
+    errs = [];
+    await plannerE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
     });
     // ---------- ㉛ 입장 화면 리퀴드 글래스 (2026-11-20, js/liquid-glass.js) — Chromium 에선 굴절 필터가 켜지고 변위 지도가 알약 크기, 반사광이 손가락을 따라가요 · 프리즘 띠 없음 ----------
     if (tv === "컴퓨터") await sec("gate-glass", async () => {

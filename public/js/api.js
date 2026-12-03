@@ -123,6 +123,7 @@ export const api = {
   unlinkNote: (id, title) => request("DELETE", "/notes/" + id + "/link?" + qs({ title })),
   askAi: (b) => request("POST", "/ai/ask", b),
   planAi: (b) => request("POST", "/ai/plan", b),
+  planPatterns: (day, time = "") => request("GET", `/plans/patterns?day=${encodeURIComponent(day)}&time=${encodeURIComponent(time)}`), // 지난 기록에서 뽑은 내 패턴 · 오늘/내일 초안 (계획 AI 가 근거로 써요)
   aiCommand: (b) => request("POST", "/ai/command", b),
   focusOpen: () => request("GET", "/plans/focus-open"),
   pushKey: () => request("GET", "/push/key"),

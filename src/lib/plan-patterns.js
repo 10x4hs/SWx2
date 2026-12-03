@@ -1,0 +1,354 @@
+// SWx2 — 계획 패턴 (2026-12-04, 'AI로 짜기' 고도화): 지난 하루 계획에서 '내가 보통 어떻게 하는지'를 뽑아요.
+//   I/O 없음 — DB · AI 는 src/patterns.js 가 맡고, 여기는 Node 검사(scripts/plan-patterns.test.mjs)로 확인해요.
+//   자료: 하루 계획 줄 { day "YYYY-MM-DD", text, start "HH:MM"|null, mins|null, done 0/1 }. 오늘 전날까지만 '지난 기록'이에요.
+//   1) actParts      이름 정리 — "수학 문제집 3단원" · "수학 문제집 4단원" → 같은 일 "수학 문제집"
+//   2) collectActs   이름별 횟수 (최근 것에 더 무게: 28일마다 절반) · aliasMap 벡터가 아주 비슷한 다른 표기를 한 습관으로
+//   3) buildProfile  자주 하는 일 · 그 요일마다 하던 일 · 시간대별 완료율 · 하루 양 · 하루 리듬 · 밀리는 일 · 최근 7일
+//   4) profileText   프롬프트에 넣을 짧은 한국어 요약 (Groq 무료 한도가 분당 8천 토큰쯤이라 짧게)
+//   벡터: bge-m3 1024차원에서 '계획 이름들의 공통 방향'(plan-mean.js)을 빼고 부호 있는 1바이트로 줄여 base64 로 D1 에 둬요 (1,368자).
+//         사람마다 많아야 150개라 그 사람 것만 읽어 Worker 안에서 전부 비교해요 (0.6µs × 150) — Vectorize 무료 한도를 쓰지 않아요.
+//   문턱은 진짜 bge-m3 로 재서 골랐어요 (2026-12-04 · 처음 보는 이름 102개 · 같은 뜻 65쌍 · 다른 일 5,086쌍 · 요청 14개):
+//     · 평균을 빼기 전: 다른 일끼리도 0.50 (p50) · 같은 뜻 0.82 → 안 갈라져요. 뺀 뒤: 다른 일 -0.01 (p99 0.47) · 같은 뜻 0.60
+//     · 같은 뜻 묶기 MERGE_COS 0.75: 같은 뜻 20/65 쌍을 묶고 잘못 묶은 건 '저녁 ↔ 저녁 식사' 하나 (다음으로 헷갈리는 '코딩 연습 ↔ 코딩 테스트' 0.70 은 안 묶여요)
+//     · 비슷한 지난 일 SIM_MIN 0.30 (군말 뺀 요청 · 위 5개): 주제 있는 요청 10개 중 9개에서 맞는 일을 찾고, 맞는 것 28 · 엉뚱한 것 6
+import { MEAN_B64, MEAN_SCALE } from "./plan-mean.js";
+
+export const VEC_MODEL = "bge-m3/c1"; // 모델 / 평균 벡터 판 — 바뀌면 저장된 벡터를 다시 만들어요
+export const MERGE_COS = 0.75, SIM_MIN = 0.3;
+
+const DAY = 864e5, HALF_LIFE = 28;
+const pad = (n) => String(n).padStart(2, "0");
+const ms = (day) => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
+export const addDays = (day, n) => new Date(ms(day) + n * DAY).toISOString().slice(0, 10);
+export const dowOf = (day) => new Date(ms(day)).getUTCDay(); // 0 = 일
+const ageOf = (day, today) => Math.round((ms(today) - ms(day)) / DAY);
+export const toMin = (s) => (/^\d{2}:\d{2}/.test(s || "") ? +s.slice(0, 2) * 60 + +s.slice(3, 5) : null);
+const toHM = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(Math.round(m) % 60)}`;
+const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const snap = (x, step) => Math.round(x / step) * step;
+export const DOW_KO = "일월화수목금토";
+export const hm = (mins) => { const m = Math.round(mins), h = Math.floor(m / 60); return h ? (m % 60 ? `${h}시간 ${m % 60}분` : `${h}시간`) : `${m}분`; };
+
+// ---------- 1) 이름 정리 ----------
+const STRIP = [
+  /\b(?:day|ch|chapter|unit|lesson|part|ep|week|vol|no)\.?\s*\d+\b/gi,                 // Day 12 · ch.3
+  /(?:^|[\s(])(?:pp?|#)\.?\s*\d+(?:\s*[-~–]\s*\d+)?/gi,                                 // p.30~45 · #3
+  /\d+(?:[.:]\d+)?\s*(?:(?:단원|강|회차|회|장|쪽|페이지|번째|번|주차|일차|차|개|문제|세트|권|편|시간|분|시)(?![가-힣])|(?:km|kg|min|set|k|m|h|p)(?![a-z]))?/gi, // 3단원 · 5km · 10:30
+  /[^\p{L}\p{N}]+/gu,                                                                   // 기호 · 이모지
+];
+const partsCache = new Map(); // 같은 글은 한 번만 (하루 계획은 같은 이름이 많아요)
+/** 계획 이름 → { key: 묶는 이름(소문자), label: 보여 줄 이름 }. 숫자 · 단위 · 기호를 빼요. 다 지워지면 원래 글 그대로 */
+export function actParts(text) {
+  const raw = String(text ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
+  let hit = partsCache.get(raw);
+  if (!hit) {
+    let s = raw;
+    for (const re of STRIP) s = s.replace(re, " ");
+    const label = s.replace(/\s+/g, " ").trim() || raw;
+    hit = { key: label.toLowerCase(), label };
+    if (partsCache.size > 5000) partsCache.clear();
+    partsCache.set(raw, hit);
+  }
+  return hit;
+}
+
+// ---------- 2) 이름별로 모으기 ----------
+// Map key → { key, labels: Map(label → 횟수), score, occ: [{ day, age, dow, start(분)|null, mins|null, done }] }
+function group(rows, today, alias) {
+  const m = new Map();
+  for (const r of rows || []) {
+    if (!r || typeof r.day !== "string" || r.day >= today || !r.text) continue;
+    const { key: k0, label } = actParts(r.text);
+    if (!k0) continue;
+    const key = alias?.get(k0) || k0, age = ageOf(r.day, today);
+    let a = m.get(key);
+    if (!a) m.set(key, (a = { key, labels: new Map(), score: 0, occ: [] }));
+    a.labels.set(label, (a.labels.get(label) || 0) + 1);
+    a.score += 0.5 ** (age / HALF_LIFE);
+    const mins = Number.isFinite(+r.mins) && +r.mins > 0 ? +r.mins : null;
+    a.occ.push({ day: r.day, age, dow: dowOf(r.day), start: toMin(r.start), mins, done: r.done ? 1 : 0 });
+  }
+  return m;
+}
+const labelOf = (a) => [...a.labels].sort((x, y) => y[1] - x[1])[0][0];
+/** 이름별 횟수 — 자주 · 최근에 한 일이 먼저. 벡터를 만들 이름을 고를 때 써요 */
+export function collectActs(rows, { today, alias } = {}) {
+  return [...group(rows, today, alias).values()].sort((a, b) => b.score - a.score).map((a) => ({ key: a.key, label: labelOf(a), n: a.occ.length, score: a.score }));
+}
+
+// ---------- 벡터 ----------
+/** 실수 벡터 → 길이 1 로 맞춘 뒤 부호 있는 1바이트 (-127~127) */
+export function quantize(vec) {
+  let n = 0;
+  for (let i = 0; i < vec.length; i++) n += vec[i] * vec[i];
+  n = Math.sqrt(n) || 1;
+  const max = Math.max(...Array.from(vec, (x) => Math.abs(x) / n)) || 1, out = new Int8Array(vec.length);
+  for (let i = 0; i < vec.length; i++) out[i] = Math.max(-127, Math.min(127, Math.round((vec[i] / n / max) * 127)));
+  return out;
+}
+let MEAN = null;
+const meanVec = () => {
+  if (!MEAN) { const bin = atob(MEAN_B64), dv = new DataView(Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer); MEAN = Float32Array.from({ length: bin.length / 2 }, (_, i) => dv.getInt16(i * 2, true) * MEAN_SCALE); }
+  return MEAN;
+};
+/** bge-m3 벡터 → 길이 1 로 맞추고 공통 방향을 뺀 뒤 1바이트로 (저장 · 비교는 모두 이 모양으로) */
+export function center(vec) {
+  const m = meanVec();
+  if (!vec || vec.length !== m.length) return null;
+  let n = 0;
+  for (let i = 0; i < vec.length; i++) n += vec[i] * vec[i];
+  n = Math.sqrt(n) || 1;
+  const out = new Float32Array(vec.length);
+  for (let i = 0; i < vec.length; i++) out[i] = vec[i] / n - m[i];
+  return quantize(out);
+}
+export const toB64 = (q) => { let s = ""; const u = new Uint8Array(q.buffer, q.byteOffset, q.length); for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); };
+export function fromB64(str) {
+  if (typeof str !== "string" || !str) return null;
+  try { const bin = atob(str), out = new Int8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; } catch { return null; }
+}
+// 길이는 벡터마다 한 번만 재요 (대표 표기 150개와 새 이름 16개를 견줄 때 곱셈이 1/3 로 — Workers 무료 CPU 10ms 안에 들게)
+const NORM = new WeakMap();
+const normOf = (v) => { let n = NORM.get(v); if (n === undefined) { n = 0; for (let i = 0; i < v.length; i++) n += v[i] * v[i]; NORM.set(v, (n = Math.sqrt(n))); } return n; };
+export function cosine(a, b) {
+  const x = normOf(a), y = normOf(b);
+  if (!x || !y) return 0;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d += a[i] * b[i];
+  return d / (x * y);
+}
+/** q 와 비슷한 것부터 k개 — items: [{ vec, … }] (vec 없는 건 건너뛰어요) → [{ item, sim }] */
+export function nearest(q, items, k = 5, min = 0) {
+  const out = [];
+  for (const item of items) { if (!item.vec) continue; const sim = cosine(q, item.vec); if (sim >= min) out.push({ item, sim }); }
+  return out.sort((a, b) => b.sim - a.sim).slice(0, k);
+}
+/**
+ * 뜻이 같은 다른 표기 묶기 — items: [{ key, vec }] (자주 · 최근 것 먼저 → 먼저 온 표기가 대표), canon: 이미 대표인 것들 [{ key, vec }].
+ * 대표와 thr 이상 비슷하면 Map(key → 대표 key) 에 넣고, 아니면 새 대표로 canon 에 덧붙여요.
+ */
+export function aliasMap(items, thr = 0.9, canon = []) {
+  const alias = new Map();
+  for (const it of items) {
+    if (!it.vec) continue;
+    let best = null, bs = thr;
+    for (const c of canon) { const s = cosine(it.vec, c.vec); if (s >= bs) { bs = s; best = c; } }
+    if (best) alias.set(it.key, best.key); else canon.push({ key: it.key, vec: it.vec });
+  }
+  return alias;
+}
+
+// 요청에서 군말(오늘 · 계획 · 짜 줘 …)을 뺀 주제 — 남는 말이 없으면 "" (그냥 '오늘 계획 짜 줘' 는 비슷한 일을 찾지 않아요)
+const FILLER = /(오늘|내일|모레|이번 ?주|다음 ?주|이번 ?달|평소처럼|평소대로|평소|내 패턴대로|패턴대로|계획을?|시간표로?|일정|루틴|바로 제안해|제안해 ?줘|짜 ?줘|세워 ?줘|넣어 ?줘|정리해 ?줘|만들어 ?줘|추천해 ?줘|하고 싶어|해야 해|해야 돼|나가야 해|싶어|있는데|뭐부터|할까|하자|좀|해 ?줘|[?!.,~])/g;
+export const queryCore = (text) => String(text ?? "").normalize("NFKC").replace(/\d+\s*(시간|분|개|시)/g, " ").replace(FILLER, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+/** 벡터를 못 구했을 때: 주제 낱말(2자 이상)이 이름에 들어 있는 일 — [{ item, sim: 0.5 }] */
+export function lexNearest(core, items, k = 5) {
+  const words = String(core || "").toLowerCase().split(" ").filter((w) => w.length >= 2);
+  return words.length ? items.filter((it) => words.some((w) => it.key.includes(w))).slice(0, k).map((item) => ({ item, sim: 0.5 })) : [];
+}
+
+// ---------- 3) 패턴 ----------
+const BLOCKS = [["새벽", 0, 360], ["아침", 360, 720], ["낮", 720, 1080], ["저녁", 1080, 1320], ["밤", 1320, 1440]];
+const statOf = (occ) => {
+  const timed = occ.filter((o) => o.start != null), len = occ.filter((o) => o.mins != null).map((o) => o.mins);
+  const start = timed.length >= Math.max(2, occ.length * 0.5) ? snap(median(timed.map((o) => o.start)), 10) : null; // 절반 넘게 시각이 있을 때만 '보통 시각'
+  const done = occ.reduce((t, o) => t + o.done, 0);
+  return { n: occ.length, done, rate: occ.length ? done / occ.length : 0, start: start == null ? null : toHM(start), mins: len.length ? snap(median(len), 5) || null : null };
+};
+/**
+ * rows → 패턴. today: 오늘(그 전날까지가 지난 기록), targets: 요일 패턴을 볼 날들 (보통 오늘 · 내일), alias: aliasMap 결과
+ * { span, acts, weekdays, blocks, load, rhythm, carry, shift, week } (+ all: 모든 일의 통계 — all 을 켰을 때)
+ */
+export function buildProfile(rows, { today, targets = [today], alias = null, all: wantAll = false } = {}) {
+  const g = group(rows, today, alias), all = [...g.values()];
+  const days = new Map(); // day → [{ key, start, mins, done }]
+  for (const a of all) for (const o of a.occ) { if (!days.has(o.day)) days.set(o.day, []); days.get(o.day).push({ ...o, key: a.key }); }
+  const dayKeys = [...days.keys()].sort();
+  const span = { days: dayKeys.length, from: dayKeys[0] || null, to: dayKeys[dayKeys.length - 1] || null };
+
+  // 자주 하는 일: 두 번 넘게 한 일만, 최근 무게순 12개
+  const acts = all.filter((a) => a.occ.length >= 2).sort((a, b) => b.score - a.score).slice(0, 12)
+    .map((a) => ({ key: a.key, label: labelOf(a), ...statOf(a.occ), last: a.occ.reduce((d, o) => (o.day > d ? o.day : d), "") }));
+
+  // 그 요일마다: 기록이 있는 지난 같은 요일 8번 가운데 절반 넘게(적어도 2번) 한 일
+  const weekdays = targets.map((day) => {
+    const dow = dowOf(day), past = dayKeys.filter((d) => d < day && dowOf(d) === dow).slice(-8), set = new Set(past);
+    const items = !past.length ? [] : all.map((a) => {
+      const occ = a.occ.filter((o) => set.has(o.day)), n = new Set(occ.map((o) => o.day)).size;
+      return n >= Math.max(2, Math.ceil(past.length / 2)) ? { key: a.key, label: labelOf(a), ...statOf(occ), n } : null;
+    }).filter(Boolean).sort((x, y) => (x.start || "99") < (y.start || "99") ? -1 : 1).slice(0, 8);
+    // 그 요일에 하루를 여는 시각 (주말은 평일보다 늦게 시작하곤 해요) — 초안에서 옮기는 일 · 밀린 일을 이보다 이르게 놓지 않아요
+    const firsts = past.map((d) => days.get(d).filter((o) => o.start != null).map((o) => o.start)).filter((x) => x.length).map((x) => Math.min(...x));
+    return { day, dow, of: past.length, first: firsts.length ? toHM(snap(median(firsts), 10)) : null, items };
+  });
+
+  // 최근 8주: 시간대별 완료율 · 최근 4주: 하루 양 · 하루 리듬
+  const blocks = BLOCKS.map(([name, from, to]) => {
+    const occ = all.flatMap((a) => a.occ.filter((o) => o.age <= 56 && o.start != null && o.start >= from && o.start < to));
+    return { name, n: occ.length, rate: occ.length ? occ.reduce((t, o) => t + o.done, 0) / occ.length : 0 };
+  }).filter((b) => b.n >= 5);
+  const recent = dayKeys.filter((d) => ageOf(d, today) <= 28).map((d) => days.get(d));
+  const sum = (list, f) => list.reduce((t, x) => t + f(x), 0), avg = (f) => (recent.length ? sum(recent, f) / recent.length : 0);
+  const load = {
+    days: recent.length, count: avg((d) => d.length), planned: avg((d) => sum(d, (o) => o.mins || 0)), done: avg((d) => sum(d, (o) => (o.done ? o.mins || 0 : 0))),
+    rate: sum(recent, (d) => d.length) ? sum(recent, (d) => sum(d, (o) => o.done)) / sum(recent, (d) => d.length) : 0,
+  };
+  const timedDays = recent.map((d) => d.filter((o) => o.start != null)).filter((d) => d.length >= 2);
+  const rhythm = timedDays.length >= 3
+    ? { first: toHM(snap(median(timedDays.map((d) => Math.min(...d.map((o) => o.start)))), 10)), last: toHM(snap(median(timedDays.map((d) => Math.max(...d.map((o) => o.start + (o.mins || 30))))), 10)) }
+    : null;
+
+  // 밀리는 일: 최근 7일에 이틀 넘게 있었는데 한 번도 못 끝낸 일
+  const carry = all.map((a) => {
+    const occ = a.occ.filter((o) => o.age <= 7);
+    return occ.length && !occ.some((o) => o.done) ? { key: a.key, label: labelOf(a), days: new Set(occ.map((o) => o.day)).size } : null;
+  }).filter((c) => c && c.days >= 2).sort((x, y) => y.days - x.days).slice(0, 5);
+
+  // 시각을 옮기면 좋은 일: 자주 하는데 거의 못 끝내고(완료 40% 이하), 그 시간대 완료율도 낮을 때 → 완료율이 가장 높은 시간대로
+  const best = blocks.length >= 2 ? blocks.reduce((a, b) => (b.rate > a.rate ? b : a)) : null;
+  const blockOf = (hmStr) => { const m = toMin(hmStr); return blocks.find((b) => { const [, from, to] = BLOCKS.find((x) => x[0] === b.name); return m >= from && m < to; }) || null; };
+  const shift = !best ? [] : acts.filter((a) => a.start && a.n >= 4 && a.rate <= 0.4).map((a) => ({ a, b: blockOf(a.start) }))
+    .filter(({ a, b }) => b && b.name !== best.name && b.rate <= 0.5 && best.rate >= a.rate + 0.3).map(({ a, b }) => ({ key: a.key, label: a.label, start: a.start, rate: a.rate, from: b.name, to: best.name })).slice(0, 3);
+  // 알맞은 하루 양: 평소 끝내는 양보다 조금 더 (15%), 세우던 양은 넘지 않게 — 30분 단위
+  load.fit = load.done >= 30 ? Math.max(30, snap(Math.min(load.done * 1.15, Math.max(load.planned, load.done)), 30)) : null;
+
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(today, i - 7), d = days.get(day) || [];
+    return { day, dow: dowOf(day), n: d.length, done: sum(d, (o) => o.done), mins: sum(d, (o) => o.mins || 0), doneMins: sum(d, (o) => (o.done ? o.mins || 0 : 0)) };
+  });
+  const out = { span, acts, weekdays, blocks, load, rhythm, carry, shift, week };
+  if (wantAll) out.all = all.sort((a, b) => b.score - a.score).map((a) => ({ key: a.key, label: labelOf(a), ...statOf(a.occ) })); // 비슷한 일을 찾을 때: 한 번 한 일까지 모두
+  return out;
+}
+
+// ---------- 4) 프롬프트에 넣을 글 ----------
+const pct = (x) => Math.round(x * 100) + "%";
+const md = (day) => `${+day.slice(5, 7)}/${+day.slice(8, 10)}`;
+const actLine = (a) => `${a.label} — ${[a.start ? `보통 ${a.start}` : "", a.mins ? hm(a.mins) : "", `${a.n}번`, `완료 ${pct(a.rate)}`].filter(Boolean).join(" · ")}`;
+/**
+ * 기록이 3일 미만이면 "" (패턴이라 부를 게 없어요). similar: nearest() 결과 (이번 요청과 비슷한 지난 일), scope 가 day 일 때만 요일 줄을 넣어요.
+ * weekdayLines: false 면 요일 줄을 빼요 — 프롬프트에는 그 대신 초안(draftText)이 들어가요 (같은 내용을 두 번 보내지 않게).
+ * fit: false 면 '알맞은 하루 양'을 빼요 — 작은 모델이 이 숫자에 맞추려고 초안의 길이를 제멋대로 줄여서 (2026-12-04 gpt-oss-20b 로 확인), 화면에서만 보여 줘요
+ */
+export function profileText(p, { similar = [], max = 1500, scope = "day", weekdayLines = true, fit = true } = {}) {
+  if (!p || p.span.days < 3) return "";
+  const L = [`[지난 ${p.span.days}일 기록 (${md(p.span.from)}~${md(p.span.to)})]`];
+  if (p.load.days) L.push(`· 하루 평균: 계획 ${p.load.count.toFixed(1)}개${p.load.planned >= 10 ? ` · ${hm(p.load.planned)} 세우고 ${hm(p.load.done)} 끝냄` : ""} (완료 ${pct(p.load.rate)})${fit && p.load.fit ? ` → 알맞은 하루 양 약 ${hm(p.load.fit)}` : ""}`);
+  if (p.blocks.length >= 2) L.push(`· 시간대별 완료율: ${p.blocks.map((b) => `${b.name} ${pct(b.rate)}`).join(" · ")}`);
+  if (p.rhythm) L.push(`· 하루 리듬: 보통 ${p.rhythm.first}에 시작해서 ${p.rhythm.last}에 끝나요`);
+  if (scope === "day" && weekdayLines) for (const w of p.weekdays) if (w.items.length) L.push(`· ${DOW_KO[w.dow]}요일마다 (${md(w.day)}): ${w.items.map((a) => `${a.label}${a.start ? " " + a.start : ""}${a.mins ? " " + hm(a.mins) : ""} (${w.of}번 중 ${a.n}번${a.rate < 0.5 ? `, 끝낸 건 ${a.done}번` : ""})`).join(" | ")}`);
+  if (p.carry.length) L.push(`· 밀리고 있는 일: ${p.carry.map((c) => `${c.label} (최근 7일 중 ${c.days}일 못 끝냄)`).join(" | ")}`);
+  if (p.shift.length) L.push(`· 시각을 옮기면 좋은 일: ${p.shift.map((x) => `${x.label} (보통 ${x.start} · 완료 ${pct(x.rate)} → 완료율이 높은 ${x.to}에)`).join(" | ")}`);
+  const sim = similar.map((s) => s.item).filter(Boolean), shown = new Set(sim.map((a) => a.key));
+  if (sim.length) L.push(`· 이번 요청과 비슷한 지난 일: ${sim.map(actLine).join(" | ")}`);
+  if (scope === "day") for (const w of p.weekdays) for (const a of w.items) shown.add(a.key); // 요일 줄에 이미 시각 · 길이가 나온 일은 다시 적지 않아요 (프롬프트를 짧게)
+  const freq = p.acts.filter((a) => !shown.has(a.key)).slice(0, 6);
+  if (freq.length) L.push(`· 자주 하는 일: ${freq.map(actLine).join(" | ")}`);
+  const wk = p.week.filter((d) => d.n);
+  if (wk.length) L.push(`· 최근 7일 (끝냄/계획): ${wk.map((d) => `${md(d.day)}(${DOW_KO[d.dow]}) ${d.done}/${d.n}`).join(" · ")}`);
+  // 길면 덜 중요한 뒤쪽 줄부터, 그래도 길면 '자주 하는 일' 목록을 줄여요
+  let out = L.join("\n");
+  while (out.length > max && L.length > 2) {
+    const i = L.findIndex((x) => x.startsWith("· 자주 하는 일")), parts = i >= 0 ? L[i].split(" | ") : [];
+    if (parts.length > 3) L[i] = parts.slice(0, -1).join(" | "); else L.pop();
+    out = L.join("\n");
+  }
+  return out.length > max ? out.slice(0, max) : out;
+}
+
+// ---------- 5) 초안 · 근거 — AI 가 알아서 하길 기대하지 않고 서버가 직접 계산해요 (작은 모델로 내려가도 내 습관대로 나오게) ----------
+const whyHabit = (w, a) => `${DOW_KO[w.dow]}요일마다 · ${w.of}번 중 ${a.n}번`;
+const whyCarry = (c) => `최근 7일 중 ${c.days}일 밀림`;
+const blockName = (min) => (min == null ? null : (BLOCKS.find(([, from, to]) => min >= from && min < to) || [null])[0]);
+// 옮긴 일의 근거 — at: 실제로 놓인 시각(분). 못 끝내던 시간대에 그대로 있으면 사실만 말해요
+const whyShift = (x, at = null) => { const to = blockName(at); return !to ? `${x.from}엔 ${pct(x.rate)}만 끝냈어요` : to === x.from ? `이 시각엔 ${pct(x.rate)}만 끝냈어요` : `${x.from}엔 ${pct(x.rate)}만 끝내서 ${to}에`; };
+const overlaps = (busy, s, e) => busy.some(([a, b]) => s < b && e > a);
+const freeFrom = (busy, from, to, mins) => { for (let t = Math.ceil(from / 10) * 10; t + mins <= to; t += 10) if (!overlaps(busy, t, t + mins)) return t; return null; };
+/**
+ * 그날 초안 — 그 요일마다 하던 일을 하던 시각에, '시각을 옮기면 좋은 일'과 밀린 일은 잘 끝내는 시간대의 빈 시각에.
+ * day: p.weekdays 에 있는 날 · nowMin: 오늘이면 지금(분) — 지난 시각은 빼요 · taken: 그날 이미 있는 계획 [{ key, start(분)|null, mins }]
+ * → [{ key, label, start "HH:MM"|null, mins|null, kind: habit|shift|carry, why }]
+ */
+export function draftDay(p, { day, nowMin = null, taken = [] } = {}) {
+  const w = p?.weekdays?.find((x) => x.day === day);
+  if (!w || p.span.days < 3) return [];
+  const has = new Set(taken.map((t) => t.key)), busy = taken.filter((t) => t.start != null).map((t) => [t.start, t.start + (t.mins || 30)]);
+  const now = nowMin == null ? null : Math.ceil(nowMin / 10) * 10;
+  const shift = new Map(p.shift.map((x) => [x.key, x])), carry = new Map(p.carry.map((c) => [c.key, c])), stat = new Map((p.all || p.acts).map((a) => [a.key, a]));
+  const fixed = [], floating = [];
+  for (const a of w.items) {
+    if (has.has(a.key)) continue;
+    const sh = shift.get(a.key), ca = carry.get(a.key), base = { key: a.key, label: a.label };
+    if (sh) floating.push({ ...base, mins: a.mins || 30, kind: "shift", shift: sh });
+    else if (a.start == null && ca) floating.push({ ...base, mins: Math.min(40, a.mins || 30), kind: "carry", why: whyCarry(ca) });
+    else fixed.push({ ...base, start: toMin(a.start), mins: a.mins || (a.start ? 30 : null), kind: ca ? "carry" : "habit", why: ca ? whyCarry(ca) : whyHabit(w, a) });
+  }
+  for (const c of p.carry) if (!has.has(c.key) && !w.items.some((a) => a.key === c.key)) floating.push({ key: c.key, label: c.label, mins: Math.min(40, stat.get(c.key)?.mins || 30), kind: "carry", why: whyCarry(c) });
+
+  const out = [];
+  for (const it of fixed) { // 하던 시각에 — 그 시각에 다른 계획이 있으면 바로 뒤 빈 시각 (3시간 안)
+    if (it.start == null) { out.push(it); continue; }
+    if (now != null && it.start < now) continue;
+    const s = overlaps(busy, it.start, it.start + it.mins) ? freeFrom(busy, it.start, Math.min(1440, it.start + 180 + it.mins), it.mins) : it.start;
+    if (s == null) continue;
+    busy.push([s, s + it.mins]); out.push({ ...it, start: s });
+  }
+  // 옮기는 일 · 밀린 일: 완료율을 아는 시간대 가운데 절반 넘게 끝내는 곳만, 가장 잘 끝내는 곳부터. 하루를 여는 시각보다 이르게는 안 놓아요
+  const lo = toMin(w.first) ?? toMin(p.rhythm?.first) ?? 7 * 60;
+  const good = p.blocks.filter((b) => b.rate >= 0.5).sort((a, b) => b.rate - a.rate).map((b) => BLOCKS.find((x) => x[0] === b.name));
+  for (const it of floating) {
+    let s = null;
+    for (const [, from, to] of good) { s = freeFrom(busy, Math.max(from, lo, now ?? 0), to, it.mins); if (s != null) break; }
+    if (s == null) continue; // 오늘은 남은 좋은 시간이 없어요 → 내일 초안에
+    busy.push([s, s + it.mins]); out.push({ ...it, start: s, ...(it.shift ? { why: whyShift(it.shift, s) } : {}) });
+  }
+  return out.sort((a, b) => (a.start ?? 1e9) - (b.start ?? 1e9)).slice(0, 10).map(({ shift: _s, ...x }) => ({ ...x, start: x.start == null ? null : toHM(x.start) }));
+}
+/** 프롬프트에 넣을 초안 줄 — 근거는 옮긴 일 · 밀린 일에만 (평소대로인 일은 이름 · 시각 · 길이만) */
+export const draftText = (d) => d.map((x) => `- ${x.start || "(시각 없이)"} ${x.label}${x.mins ? ` ${x.mins}분` : ""}${x.kind !== "habit" ? ` (${x.why})` : ""}`).join("\n");
+/**
+ * 제안 항목의 근거를 기록에서 찾아 주는 함수를 돌려줘요 — (이름, 시각 "HH:MM"?) → 근거 | null.
+ * 순서: 시각을 옮긴 일 → 밀린 일 → 그 요일마다 하던 일 → 자주 하는 일 → 이번 요청과 비슷해서 찾은 지난 일. 이름이 조금 달라도 들어 있는 말로 찾아요
+ */
+export function explain(p, { day, similar = [] } = {}) {
+  const w = p.weekdays.find((x) => x.day === day), m = new Map(), put = (k, v) => { if (k && !m.has(k)) m.set(k, v); };
+  for (const x of p.shift) put(x.key, (start) => whyShift(x, toMin(start)));
+  for (const c of p.carry) put(c.key, whyCarry(c));
+  if (w) for (const a of w.items) put(a.key, whyHabit(w, a));
+  for (const a of p.all || p.acts) if (a.n >= 2) put(a.key, `자주 하는 일 · ${a.n}번${a.start ? ` · 보통 ${a.start}` : ""}`);
+  for (const { item: a } of similar) if (a) put(a.key, `지난번엔 ${[a.start, a.mins ? hm(a.mins) : ""].filter(Boolean).join(" · ") || `${a.n}번 했어요`}`);
+  const say = (v, start) => (typeof v === "function" ? v(start) : v);
+  return (text, start = null) => {
+    const k = actParts(text).key;
+    if (!k) return null;
+    if (m.has(k)) return say(m.get(k), start);
+    if (k.length >= 2) for (const [mk, v] of m) if (mk.length >= 2 && (mk.includes(k) || k.includes(mk))) return say(v, start);
+    return null;
+  };
+}
+
+// ---------- 6) 조건 없는 요청은 초안을 그대로 답해요 (AI 없이 · 바로 · Groq 한도를 안 써요) ----------
+/** 조건 없이 '평소대로 오늘/내일 계획 짜 줘' 인가 → { day: "today"|"tomorrow" } | null. 주제 · 시간 · 숫자가 있거나, 주 · 달 계획이거나, 바로 넣으라는 말이면 아니에요 */
+export function isPlainAsk(text) {
+  const t = String(text ?? "").normalize("NFKC").trim();
+  if (!t || t.length > 60 || /\d|이번 ?주|다음 ?주|이번 ?달|주간|월간|넣어|등록|옮겨|지워|빼 ?줘/.test(t)) return null;
+  if (!/(짜|세워|만들어|제안|추천)/.test(t) || queryCore(t)) return null;
+  return { day: /내일/.test(t) ? "tomorrow" : "today" };
+}
+const jong = (w) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0; };
+const josa = (w, a, b) => w + (jong(w) ? a : b);
+/** 초안을 그대로 답할 때의 설명 (사실만: 무엇을 근거로 했고, 무엇을 옮겼고, 합계가 평소와 어떤지). 초안이 비면 "" */
+export function draftSay(p, items, { day, today } = {}) {
+  if (!items?.length) return "";
+  const w = p.weekdays.find((x) => x.day === day), habit = items.some((x) => x.kind === "habit");
+  const L = [`지난 ${p.span.days}일 기록으로 ${habit && w ? `평소 ${DOW_KO[w.dow]}요일 흐름대로 ` : ""}${day === today ? "오늘" : "내일"} 시간표를 짰어요.`];
+  const shift = new Map(p.shift.map((x) => [x.key, x])), carry = new Map(p.carry.map((c) => [c.key, c]));
+  for (const x of items) {
+    const sh = x.kind === "shift" && shift.get(x.key), ca = x.kind === "carry" && carry.get(x.key), to = blockName(toMin(x.start));
+    if (sh && to && to !== sh.from) L.push(`${sh.from}에는 ${pct(sh.rate)}만 끝내던 ${josa(x.label, "은", "는")} ${to}으로 옮겼어요.`);
+    else if (ca) L.push(`최근 7일 중 ${ca.days}일 못 끝낸 ${josa(x.label, "을", "를")} 먼저 넣었어요.`);
+  }
+  const total = items.reduce((t, x) => t + (x.mins || 0), 0);
+  if (total) L.push(p.load.fit && total > p.load.fit + 30 ? `합계 ${hm(total)} — 평소 끝내는 양(${hm(p.load.done)})보다 많아요.` : `합계 ${hm(total)}이에요.`);
+  return L.join(" ");
+}
