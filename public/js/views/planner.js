@@ -31,7 +31,10 @@ const STARTERS = {
 export function mount(root, ctx, r) {
   const SAVE = "trio-planner";
   const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE) || "null"); } catch { return null; } })();
-  const S = { scope: ["day", "week", "month"].includes(r.scope) ? r.scope : saved?.scope || "week", msgs: Array.isArray(saved?.msgs) ? saved.msgs.filter((m) => !m.pending) : [], busy: false, plan: null, model: "", pat: null };
+  const okScope = (v) => ["day", "week", "month"].includes(v), msgs0 = Array.isArray(saved?.msgs) ? saved.msgs.filter((m) => !m.pending) : [];
+  // 이어 가던 대화가 있으면 그 기간 그대로 — Plan 탭의 'AI로 짜기'는 #/planner/day 로 오지만, 주 · 달 대화를 '오늘'로 바꿔 버리면 다음 답이 오늘 계획으로 가요
+  const S = { scope: msgs0.length && okScope(saved?.scope) ? saved.scope : okScope(r.scope) ? r.scope : okScope(saved?.scope) ? saved.scope : "day", msgs: msgs0, busy: false, plan: null, model: "", pat: null };
+  if (r.scope && r.scope !== S.scope) history.replaceState(null, "", "#/planner/" + S.scope);
   // 다른 화면에 갔다 와도 대화가 남게 (이 기기에만)
   const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify({ scope: S.scope, msgs: S.msgs.filter((m) => !m.pending).slice(-30) })); } catch {} };
   root.innerHTML = planTabs("ai") + `
@@ -127,7 +130,7 @@ export function mount(root, ctx, r) {
       catch (e) { toast(e.message, "err"); }
     }
     m.added = n; m.period = period; persist(); ctx.changed?.("plans"); ctx.refreshSide?.(); toast(`${n}개를 ${l} 계획에 넣었어요.`);
-    if (i === "hero") S.heroAdded = { n, period };
+    if (i === "hero" && n) S.heroAdded = { n, period }; // 하나도 못 넣었으면 초안을 그대로 둬요
     draw();
   }
   const autosize = () => { q.style.height = "auto"; q.style.height = Math.min(200, q.scrollHeight) + "px"; };
@@ -136,7 +139,7 @@ export function mount(root, ctx, r) {
     const st = e.target.closest("[data-starter]"); if (st) return send(st.dataset.starter);
     const sc = e.target.closest("[data-scope]"); if (sc) { S.scope = sc.dataset.scope; root.querySelectorAll("[data-scope]").forEach((b) => b.setAttribute("aria-selected", String(b === sc))); history.replaceState(null, "", "#/planner/" + S.scope); persist(); if (!S.msgs.length) draw(); return; }
     const ad = e.target.closest("[data-add]"); if (ad) return addPlan(ad.dataset.add === "hero" ? "hero" : +ad.dataset.add);
-    if (e.target.closest("#pl-new")) { if (S.busy) return; S.msgs = []; S.heroAdded = null; persist(); draw(); loadPat(); q.focus(); return; } // 새 대화: 그사이 넣은 계획을 뺀 초안으로
+    if (e.target.closest("#pl-new")) { if (S.busy) return; S.msgs = []; S.heroAdded = null; if (S.pat) S.pat = { ...S.pat, drafts: [] }; persist(); draw(); loadPat(); q.focus(); return; } // 새 대화: 옛 초안은 비우고 (이미 넣은 걸 또 넣지 않게) 그사이 넣은 계획을 뺀 초안을 다시 받아요
   });
   $("#pl-form", root).addEventListener("submit", (e) => { e.preventDefault(); send(q.value); });
   q.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(q.value); } });

@@ -5,15 +5,17 @@
 //            조건 없는 요청('평소대로 오늘 계획 짜 줘')은 AI 없이 이 초안과 say(설명)를 그대로 답해요 (brain.js)
 //     why    (그날) → (항목 이름) → 근거 | null — 제안 항목의 근거를 AI 가 아니라 기록에서 붙여요
 //   GET /api/plans/patterns?day=YYYY-MM-DD&time=HH:MM[&q=요청] — 같은 패턴 · 초안을 화면(계획 AI 첫 화면)에서 보여 줘요
-// 자료는 내 하루 계획(plans, scope day)뿐이에요 — 일기 · 노트는 읽지 않아요. 계산은 src/lib/plan-patterns.js (검사: scripts/plan-patterns.test.mjs).
+// 자료는 내 하루 계획(plans, scope day)과 그 자정 사본(day_records 의 plans 칸)뿐이에요 — 일기 · 노트 · 실행 기록 글은 읽지 않아요.
+//   자정 사본을 같이 보는 까닭: '오늘로 가져오기'(POST /plans/carry)는 못 끝낸 줄을 통째로 다음 날로 옮겨서, 지금 계획표만 보면 가장 많이 미룬 일이 지난 날에서 사라져요 (mergeHistory).
+// 계산은 src/lib/plan-patterns.js (검사: scripts/plan-patterns.test.mjs).
 // 벡터: 계획 이름(정리한 key)마다 하나를 plan_vecs 에 둬요. 임베딩은 Workers AI(bge-m3)만 — 바깥 회사로 나가지 않아요.
 //   · 요청 한 번에 새 이름은 많아야 16개만 만들어요 (임베딩 한 번 · 자주 · 최근에 한 일부터). 못 만들어도 패턴(횟수 · 시각 · 완료율)은 그대로 나와요
-//   · 무료 요금제 한도를 지켜요: D1 질의 3번 (기록 · 벡터 읽기 묶음 · 새 벡터 쓰기 묶음), CPU 는 몇 ms (기록 3,000줄 · 벡터 150개까지)
+//   · 무료 요금제 한도를 지켜요: D1 질의 3번 (기록 + 자정 사본 묶음 · 벡터 읽기 묶음 · 새 벡터 쓰기 묶음), CPU 는 몇 ms (기록 3,000줄 · 벡터 150개까지)
 //   · 문턱(MERGE_COS · SIM_MIN)과 평균 벡터는 진짜 bge-m3 로 재서 골랐어요 — lib/plan-patterns.js 머리말 · scripts/plan-vecs.fixture.json
 import { json, DAY_RE } from "./http.js";
 import { kstToday } from "./lib/day.js";
 import { embed } from "./rag.js";
-import { actParts, collectActs, aliasMap, buildProfile, profileText, draftDay, draftSay, explain, center, quantize, toB64, fromB64, nearest, lexNearest, queryCore, addDays, toMin, VEC_MODEL, MERGE_COS, SIM_MIN } from "./lib/plan-patterns.js";
+import { actParts, collectActs, aliasMap, mergeHistory, buildProfile, profileText, draftDay, draftSay, explain, center, quantize, toB64, fromB64, nearest, lexNearest, queryCore, addDays, toMin, VEC_MODEL, MERGE_COS, SIM_MIN } from "./lib/plan-patterns.js";
 
 const WINDOW_DAYS = 180, MAX_ROWS = 3000, MAX_KEYS = 150, NEW_PER_CALL = 16, IN_SIZE = 90;
 const inList = (n) => Array.from({ length: n }, () => "?").join(",");
@@ -49,10 +51,14 @@ async function fillVecs(env, userId, missing, have) {
 
 export async function planPatterns(env, user, { today = kstToday(), time = "", query = "", scope = "day" } = {}) {
   const tomorrow = addDays(today, 1);
-  // 지난 180일 + 오늘 · 내일 (이미 있는 계획은 초안에서 빼고 그 시간을 피해요) — 질의 한 번
-  const { results } = await env.DB.prepare("SELECT period, text, start, mins, done FROM plans WHERE user_id = ? AND scope = 'day' AND period >= ? AND period <= ? ORDER BY period DESC LIMIT ?")
-    .bind(user.id, "D:" + addDays(today, -WINDOW_DAYS), "D:" + tomorrow, MAX_ROWS).all();
-  const rows = (results || []).map((r) => ({ day: r.period.slice(2), text: r.text, start: r.start, mins: r.mins, done: r.done }));
+  // 지난 180일 + 오늘 · 내일 (이미 있는 계획은 초안에서 빼고 그 시간을 피해요) + 지난 날의 자정 사본 — 묶음 한 번
+  const from = addDays(today, -WINDOW_DAYS);
+  const [live, snap] = await env.DB.batch([
+    env.DB.prepare("SELECT period, text, start, mins, done FROM plans WHERE user_id = ? AND scope = 'day' AND period >= ? AND period <= ? ORDER BY period DESC LIMIT ?").bind(user.id, "D:" + from, "D:" + tomorrow, MAX_ROWS),
+    env.DB.prepare("SELECT day, json_extract(data, '$.plans') AS plans FROM day_records WHERE user_id = ? AND day >= ? AND day < ? ORDER BY day DESC LIMIT ?").bind(user.id, from, today, WINDOW_DAYS + 1),
+  ]);
+  const snaps = (snap.results || []).map((r) => { try { return { day: r.day, plans: JSON.parse(r.plans || "null") }; } catch { return null; } });
+  const rows = mergeHistory((live.results || []).map((r) => ({ day: r.period.slice(2), text: r.text, start: r.start, mins: r.mins, done: r.done })), snaps, today);
   const keys = collectActs(rows, { today }).slice(0, MAX_KEYS).map((a) => a.key);
   if (!keys.length) return null;
 

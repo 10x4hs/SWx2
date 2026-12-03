@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { actParts, collectActs, aliasMap, buildProfile, profileText, draftDay, draftText, draftSay, isPlainAsk, explain, quantize, center, toB64, fromB64, cosine, nearest, lexNearest, queryCore, MERGE_COS, SIM_MIN } from "../src/lib/plan-patterns.js";
+import { actParts, collectActs, aliasMap, mergeHistory, buildProfile, profileText, draftDay, draftText, draftSay, isPlainAsk, explain, quantize, center, toB64, fromB64, cosine, nearest, lexNearest, queryCore, MERGE_COS, SIM_MIN } from "../src/lib/plan-patterns.js";
 import { mockEmbed } from "../src/lib/aimock.js";
 
 // 기준: 2026-12-04 (금). 지난 4주 (11/06 ~ 12/03) 기록을 만들어요.
@@ -40,6 +40,52 @@ test("actParts: 숫자 · 단위 · 기호를 뺀 이름으로 묶어요", () =>
   assert.equal(actParts("3 pages 읽기").key, "pages 읽기"); // 단위 글자가 낱말 앞머리를 먹지 않게
   assert.equal(actParts("30분").key, "30분"); // 다 지워지면 원래 글 그대로
   assert.equal(actParts("").key, "");
+  // 이름의 일부인 숫자는 지우지 않아요 (2026-12-04 리뷰: "3D 모델링" 이 "D 모델링" 으로 깨졌어요)
+  assert.equal(actParts("3D 모델링").key, "3d 모델링");
+  assert.equal(actParts("B2B 영업 미팅").key, "b2b 영업 미팅");
+  assert.equal(actParts("CS50 강의").key, "cs50 강의");
+  assert.equal(actParts("mp3 정리").key, "mp3 정리");
+  assert.notEqual(actParts("수학1 복습").key, actParts("수학2 복습").key, "수학1 · 수학2 는 다른 과목");
+  assert.equal(actParts("수학1 3단원").key, "수학1");
+  assert.equal(actParts("영어 단어 12").key, "영어 단어"); // 띄어 쓴 회차 숫자는 빼요
+  assert.equal(actParts("5월 모의고사").key, "5월 모의고사");
+});
+
+test("이름표: 늘 같은 이름이면 쓰던 그대로, 회차만 바뀌면 공통 이름으로 (초안에 넣는 이름)", () => {
+  const rows = [];
+  for (let i = 12; i >= 1; i--) rows.push(row(addDays(TODAY, -i), "3D 모델링", "10:00", 60, 1), row(addDays(TODAY, -i), `수학 문제집 ${i}단원`, "15:00", 90, 1), row(addDays(TODAY, -i), "아침 러닝 5km", "07:00", 30, 1));
+  const p = buildProfile(rows, { today: TODAY, targets: [TODAY], all: true });
+  assert.deepEqual(p.acts.map((a) => a.label).sort(), ["3D 모델링", "수학 문제집", "아침 러닝 5km"]);
+  assert.deepEqual(draftDay(p, { day: TODAY }).map((x) => x.label), ["아침 러닝 5km", "3D 모델링", "수학 문제집"]);
+});
+
+test("자정 직전에 하던 일은 00:00 이 아니라 23:50 으로", () => {
+  const rows = [];
+  for (let i = 8; i >= 1; i--) rows.push(row(addDays(TODAY, -i), "야간 정리", "23:55", 5, 1), row(addDays(TODAY, -i), "아침 러닝", "07:00", 30, 1));
+  const p = buildProfile(rows, { today: TODAY, targets: [TODAY], all: true });
+  assert.equal(p.acts.find((a) => a.key === "야간 정리").start, "23:50");
+  assert.equal(draftDay(p, { day: TODAY }).find((x) => x.key === "야간 정리").start, "23:50");
+});
+
+test("mergeHistory: 자정 사본(하루 기록)에만 남은 줄 = 다음 날로 가져간 일 → 그날 못 끝낸 것으로 세요", () => {
+  const d1 = addDays(TODAY, -1), d2 = addDays(TODAY, -2), d3 = addDays(TODAY, -3);
+  // 지금 계획표: 보고서는 날마다 '오늘로 가져오기' 로 옮겨져 오늘에 있고, 지난 날에는 끝낸 것만 남았어요
+  const live = [row(d3, "러닝", "07:00", 30, 1), row(d2, "러닝", "07:00", 30, 1), row(d1, "러닝", "07:00", 30, 1), row(TODAY, "보고서", null, null, 0)];
+  const snaps = [
+    { day: d3, plans: [{ text: "러닝", done: true, start: "07:00", mins: 30 }, { text: "보고서", done: false, start: null, mins: null }] },
+    { day: d2, plans: [{ text: "러닝", done: false, start: "07:00", mins: 30 }, { text: "보고서", done: false, start: null, mins: null }] }, // 러닝은 다음 날 아침에 뒤늦게 체크했어요
+    { day: d1, plans: [{ text: "러닝", done: true, start: "07:00", mins: 30 }, { text: "보고서", done: false, start: null, mins: null }] },
+    { day: TODAY, plans: [{ text: "오늘 사본은 안 써요", done: false }] }, { day: d1, plans: null },
+  ];
+  const all = mergeHistory(live, snaps, TODAY);
+  const on = (d) => all.filter((r) => r.day === d).map((r) => `${r.text}:${r.done ? 1 : 0}`).sort();
+  assert.deepEqual(on(d2), ["러닝:1", "보고서:0"], "지금 계획표의 줄이 사본보다 새 값 (뒤늦은 체크)");
+  assert.deepEqual(on(d1), ["러닝:1", "보고서:0"]);
+  assert.deepEqual(on(TODAY), ["보고서:0"]);
+  assert.equal(all.length, 7);
+  const p = buildProfile(all, { today: TODAY, targets: [TODAY], all: true });
+  assert.equal(p.carry.find((c) => c.key === "보고서")?.days, 3, "가져오기를 써도 밀린 일이 잡혀요");
+  assert.deepEqual(mergeHistory(live, [], TODAY), live);
 });
 
 test("collectActs: 이름별 횟수 · 가장 많이 쓴 표기 (최근 것 먼저)", () => {
@@ -104,6 +150,15 @@ test("buildProfile: 밀리고 있는 일 · 최근 7일", () => {
   assert.equal(p.week.length, 7);
   assert.equal(p.week[6].day, addDays(TODAY, -1));
   assert.equal(p.week[6].n, 4); assert.equal(p.week[6].done, 2);
+});
+
+test("buildProfile: 오늘 이미 끝낸 일은 밀린 일이 아니에요 (내일 초안에 다시 안 올라와요)", () => {
+  const rows = [...history().filter((r) => r.day < TODAY), row(TODAY, "논문 읽기", null, null, 1)];
+  const p = buildProfile(rows, { today: TODAY, targets: [TODAY, addDays(TODAY, 1)], all: true });
+  assert.ok(!p.carry.some((c) => c.key === "논문 읽기"));
+  assert.ok(p.carry.some((c) => c.key === "게임 줄이기 일기"), "아직 못 끝낸 건 그대로");
+  assert.ok(!draftDay(p, { day: addDays(TODAY, 1) }).some((x) => x.key === "논문 읽기"));
+  assert.ok(!/밀리고 있는 일:[^\n]*논문 읽기/.test(profileText(p)));
 });
 
 test("buildProfile: 기록이 없으면 빈 패턴 (오류 없이)", () => {
@@ -237,7 +292,7 @@ const line = (d) => d.map((x) => `${x.start || "--:--"} ${x.label} ${x.mins}`);
 test("draftDay: 그 요일에 하던 일을 하던 시각에 · 못 끝내는 밤 일은 아침으로 · 밀린 일도 아침에", () => {
   const p = buildProfile(history(), { today: TODAY, targets: [TODAY], all: true });
   const d = draftDay(p, { day: TODAY });
-  assert.deepEqual(line(d), ["07:00 아침 러닝 30", "07:30 게임 줄이기 일기 30", "08:00 논문 읽기 30", "15:00 수학 문제집 90"]);
+  assert.deepEqual(line(d), ["07:00 아침 러닝 5km 30", "07:30 게임 줄이기 일기 30", "08:00 논문 읽기 30", "15:00 수학 문제집 90"]);
   const by = Object.fromEntries(d.map((x) => [x.key, x]));
   assert.equal(by["아침 러닝"].why, "금요일마다 · 4번 중 4번");
   assert.equal(by["게임 줄이기 일기"].why, "밤엔 0%만 끝내서 아침에");
@@ -256,7 +311,7 @@ test("draftDay: 오늘은 지금 뒤만 · 아침이 지났으면 그다음으�
 test("draftDay: 이미 있는 계획은 빼고, 그 시간은 피해서 놓아요", () => {
   const p = buildProfile(history(), { today: TODAY, targets: [TODAY], all: true });
   const taken = [{ key: "수학 문제집", start: 15 * 60, mins: 90 }, { key: "회의", start: 7 * 60 + 30, mins: 60 }];
-  assert.deepEqual(line(draftDay(p, { day: TODAY, taken })), ["07:00 아침 러닝 30", "08:30 게임 줄이기 일기 30", "09:00 논문 읽기 30"]);
+  assert.deepEqual(line(draftDay(p, { day: TODAY, taken })), ["07:00 아침 러닝 5km 30", "08:30 게임 줄이기 일기 30", "09:00 논문 읽기 30"]);
   // 하던 시각에 다른 계획이 있으면 바로 뒤 빈 시각으로
   assert.deepEqual(line(draftDay(p, { day: TODAY, taken: [{ key: "병원", start: 14 * 60 + 30, mins: 60 }] })).at(-1), "15:30 수학 문제집 90");
 });
@@ -276,6 +331,29 @@ test("draftDay: 늦게 시작하는 요일에는 밀린 일도 그 요일이 열
   assert.equal(line(draftDay(p, { day: TODAY }))[1], "07:30 보고서 쓰기 30", "평일은 7시에 여니까 러닝 바로 뒤");
 });
 
+test("draftDay: 시각 없이 체크리스트로만 쓰는 사람도 밀린 일이 초안에 들어가요 (시각 없이)", () => {
+  const rows = [];
+  for (let i = 10; i >= 1; i--) { rows.push(row(addDays(TODAY, -i), "영어 단어", null, null, 1)); if (i <= 3) rows.push(row(addDays(TODAY, -i), "보고서", null, null, 0)); }
+  const p = buildProfile(rows, { today: TODAY, targets: [TODAY], all: true });
+  assert.deepEqual(p.blocks, []);
+  const d = draftDay(p, { day: TODAY, nowMin: 20 * 60 });
+  assert.deepEqual(d.map((x) => [x.label, x.start, x.kind]), [["영어 단어", null, "habit"], ["보고서", null, "carry"]]);
+  assert.equal(d[1].why, "최근 7일 중 3일 밀림");
+  assert.equal(d[0].why, "거의 날마다 · 10일 중 10일", "금요일 기록이 한 번뿐이라 '거의 날마다' 로 봐요");
+  assert.match(profileText(p), /금요일마다 \(12\/4\): 영어 단어 \(거의 날마다\)/);
+});
+
+test("draftDay: 잘 끝내는 시간대가 하나도 없으면 옮기지 않고 하던 시각 그대로", () => {
+  const rows = [];
+  for (let i = 14; i >= 1; i--) rows.push(row(addDays(TODAY, -i), "아침 스트레칭", "08:00", 20, i % 2 === 1 && i <= 11 ? 1 : 0), row(addDays(TODAY, -i), "밤 독서", "23:00", 30, 0)); // 아침 43%, 밤 0% → 절반 넘게 끝내는 곳이 없어요
+  const p = buildProfile(rows, { today: TODAY, targets: [TODAY], all: true });
+  assert.ok(p.blocks.length === 2 && p.blocks.every((b) => b.rate < 0.5));
+  assert.deepEqual(p.shift.map((x) => x.key), ["밤 독서"], "옮기면 좋은 일이긴 해요");
+  const night = draftDay(p, { day: TODAY }).find((x) => x.key === "밤 독서");
+  assert.equal(night?.start, "23:00"); assert.equal(night.why, "최근 7일 중 7일 밀림");
+  assert.ok(!draftDay(p, { day: TODAY, nowMin: 23 * 60 + 30 }).some((x) => x.key === "밤 독서"), "지난 시각이면 빼요");
+});
+
 test("draftDay: 패턴이 없는 날 · 기록이 적을 때는 빈 초안", () => {
   assert.deepEqual(draftDay(buildProfile([], { today: TODAY, targets: [TODAY], all: true }), { day: TODAY }), []);
   const p = buildProfile(history(), { today: TODAY, targets: [TODAY], all: true });
@@ -285,7 +363,7 @@ test("draftDay: 패턴이 없는 날 · 기록이 적을 때는 빈 초안", () 
 test("draftText: 프롬프트에 넣을 초안 줄", () => {
   const p = buildProfile(history(), { today: TODAY, targets: [TODAY], all: true });
   const t = draftText(draftDay(p, { day: TODAY }));
-  assert.equal(t.split("\n")[0], "- 07:00 아침 러닝 30분");
+  assert.equal(t.split("\n")[0], "- 07:00 아침 러닝 5km 30분");
   assert.match(t, /- 07:30 게임 줄이기 일기 30분 \(밤엔 0%만 끝내서 아침에\)/);
   assert.equal(draftText([]), "");
 });
@@ -325,7 +403,8 @@ test("draftSay: 초안을 그대로 답할 때의 설명 — 무엇을 근거로
 
 test("isPlainAsk: 조건 없이 '평소대로 짜 줘' 인지 — 맞으면 AI 없이 초안을 그대로 답해요", () => {
   for (const q of ["평소 내 패턴대로 오늘 시간표 짜 줘", "오늘 계획을 시간표로 짜 줘", "내일 계획 짜줘", "오늘 계획 세워 줘!", "바로 제안해"]) assert.ok(isPlainAsk(q), q);
-  for (const q of ["오늘 저녁 3시간 있는데 뭐부터 할까?", "오늘 수학 공부 계획 짜줘", "이번 주 계획 짜 줘", "오늘 계획 넣어 줘", "9시에 영어 수업 등록해 줘", ""]) assert.ok(!isPlainAsk(q), q);
+  for (const q of ["오늘 저녁 3시간 있는데 뭐부터 할까?", "오늘 수학 공부 계획 짜줘", "이번 주 계획 짜 줘", "오늘 계획 넣어 줘", "9시에 영어 수업 등록해 줘", "",
+    "모레 계획 짜 줘", "내일모레 계획 짜 줘", "글피 계획 짜줘", "금요일 계획 짜 줘", "주말 계획 세워 줘", "다음 날 계획 짜줘"]) assert.ok(!isPlainAsk(q), q); // 오늘 · 내일이 아닌 날은 초안이 없어요 → AI 로
   assert.equal(isPlainAsk("내일 계획 짜줘").day, "tomorrow");
   assert.equal(isPlainAsk("평소대로 오늘 시간표 짜 줘").day, "today");
 });

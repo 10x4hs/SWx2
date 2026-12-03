@@ -26,6 +26,7 @@ export const toMin = (s) => (/^\d{2}:\d{2}/.test(s || "") ? +s.slice(0, 2) * 60 
 const toHM = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(Math.round(m) % 60)}`;
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const snap = (x, step) => Math.round(x / step) * step;
+const snapHM = (x) => Math.min(1430, snap(x, 10)); // 시각은 10분 단위 · 23:55 가 24:00(=00:00)으로 넘어가지 않게
 export const DOW_KO = "일월화수목금토";
 export const hm = (mins) => { const m = Math.round(mins), h = Math.floor(m / 60); return h ? (m % 60 ? `${h}시간 ${m % 60}분` : `${h}시간`) : `${m}분`; };
 
@@ -33,11 +34,14 @@ export const hm = (mins) => { const m = Math.round(mins), h = Math.floor(m / 60)
 const STRIP = [
   /\b(?:day|ch|chapter|unit|lesson|part|ep|week|vol|no)\.?\s*\d+\b/gi,                 // Day 12 · ch.3
   /(?:^|[\s(])(?:pp?|#)\.?\s*\d+(?:\s*[-~–]\s*\d+)?/gi,                                 // p.30~45 · #3
-  /\d+(?:[.:]\d+)?\s*(?:(?:단원|강|회차|회|장|쪽|페이지|번째|번|주차|일차|차|개|문제|세트|권|편|시간|분|시)(?![가-힣])|(?:km|kg|min|set|k|m|h|p)(?![a-z]))?/gi, // 3단원 · 5km · 10:30
+  // 단위가 붙은 숫자: 3단원 · 5km · 2시간. 영문자 · 숫자 바로 뒤의 숫자는 이름의 일부라 건드리지 않아요 (CS50 · B2B · mp3)
+  /(?<![a-z\d])\d+(?:[.:]\d+)?\s*(?:(?:단원|강|회차|회|장|쪽|페이지|번째|번|주차|일차|차|개|문제|세트|권|편|시간|분|시)(?![가-힣])|(?:km|kg|min|set|k|m|h|p)(?![a-z]))/gi,
+  // 띄어 쓴 숫자: "영어 단어 12" · "10:30" · "2-3". 글자에 붙은 숫자는 그대로 (3D · 수학1 · 5월)
+  /(?<![a-z\d가-힣])\d+(?:[.:]\d+)?(?![a-z\d가-힣])/gi,
   /[^\p{L}\p{N}]+/gu,                                                                   // 기호 · 이모지
 ];
 const partsCache = new Map(); // 같은 글은 한 번만 (하루 계획은 같은 이름이 많아요)
-/** 계획 이름 → { key: 묶는 이름(소문자), label: 보여 줄 이름 }. 숫자 · 단위 · 기호를 빼요. 다 지워지면 원래 글 그대로 */
+/** 계획 이름 → { key: 묶는 이름(소문자), label: 회차 · 단위를 뺀 이름, raw: 원래 글 }. 다 지워지면 원래 글 그대로 */
 export function actParts(text) {
   const raw = String(text ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
   let hit = partsCache.get(raw);
@@ -45,7 +49,7 @@ export function actParts(text) {
     let s = raw;
     for (const re of STRIP) s = s.replace(re, " ");
     const label = s.replace(/\s+/g, " ").trim() || raw;
-    hit = { key: label.toLowerCase(), label };
+    hit = { key: label.toLowerCase(), label, raw };
     if (partsCache.size > 5000) partsCache.clear();
     partsCache.set(raw, hit);
   }
@@ -53,24 +57,49 @@ export function actParts(text) {
 }
 
 // ---------- 2) 이름별로 모으기 ----------
-// Map key → { key, labels: Map(label → 횟수), score, occ: [{ day, age, dow, start(분)|null, mins|null, done }] }
+// Map key → { key, labels: Map(label → 횟수), raws: Map(원래 글 → 횟수), score, occ: [{ day, age, dow, start(분)|null, mins|null, done }] }
 function group(rows, today, alias) {
   const m = new Map();
   for (const r of rows || []) {
     if (!r || typeof r.day !== "string" || r.day >= today || !r.text) continue;
-    const { key: k0, label } = actParts(r.text);
+    const { key: k0, label, raw } = actParts(r.text);
     if (!k0) continue;
     const key = alias?.get(k0) || k0, age = ageOf(r.day, today);
     let a = m.get(key);
-    if (!a) m.set(key, (a = { key, labels: new Map(), score: 0, occ: [] }));
+    if (!a) m.set(key, (a = { key, labels: new Map(), raws: new Map(), score: 0, occ: [] }));
     a.labels.set(label, (a.labels.get(label) || 0) + 1);
+    a.raws.set(raw, (a.raws.get(raw) || 0) + 1);
     a.score += 0.5 ** (age / HALF_LIFE);
     const mins = Number.isFinite(+r.mins) && +r.mins > 0 ? +r.mins : null;
     a.occ.push({ day: r.day, age, dow: dowOf(r.day), start: toMin(r.start), mins, done: r.done ? 1 : 0 });
   }
   return m;
 }
-const labelOf = (a) => [...a.labels].sort((x, y) => y[1] - x[1])[0][0];
+// 보여 줄 이름(초안에 넣는 이름): 절반 넘게 같은 글로 썼으면 쓰던 그대로("3D 모델링" · "아침 러닝 5km"), 회차만 바뀌던 일은 공통 이름("수학 문제집")
+const top = (m) => [...m].sort((x, y) => y[1] - x[1])[0];
+const labelOf = (a) => { const [raw, n] = top(a.raws); return n * 2 >= a.occ.length ? raw : top(a.labels)[0]; };
+/**
+ * 자정 사본(day_records 의 plans)을 지난 기록에 보태요 — '오늘로 가져오기'는 못 끝낸 줄을 통째로 다음 날로 옮겨서, 지금 계획표만 보면 지난 날에 끝낸 것만 남아요.
+ * 사본에는 있는데 지금 그날 계획표에 없는 줄 = 가져갔거나 지운 일 → 사본 그대로 그날 기록으로. 지금 계획표에 있는 줄은 그 값이 더 새 거예요 (뒤늦은 체크).
+ * rows: 지금 계획표의 줄 · snaps: [{ day, plans: [{ text, done, start, mins }] }] → 합친 줄
+ */
+export function mergeHistory(rows, snaps, today) {
+  const live = new Map(); // day → Map(글 → 개수)
+  for (const r of rows) { if (!live.has(r.day)) live.set(r.day, new Map()); const m = live.get(r.day); m.set(r.text, (m.get(r.text) || 0) + 1); }
+  const out = [...rows];
+  for (const s of snaps || []) {
+    if (!s || !(s.day < today) || !Array.isArray(s.plans)) continue;
+    const left = new Map(live.get(s.day) || []);
+    for (const pl of s.plans) {
+      const text = typeof pl?.text === "string" ? pl.text : "";
+      if (!text) continue;
+      const n = left.get(text) || 0;
+      if (n > 0) { left.set(text, n - 1); continue; }
+      out.push({ day: s.day, text, start: pl.start || null, mins: pl.mins ?? null, done: pl.done ? 1 : 0 });
+    }
+  }
+  return out;
+}
 /** 이름별 횟수 — 자주 · 최근에 한 일이 먼저. 벡터를 만들 이름을 고를 때 써요 */
 export function collectActs(rows, { today, alias } = {}) {
   return [...group(rows, today, alias).values()].sort((a, b) => b.score - a.score).map((a) => ({ key: a.key, label: labelOf(a), n: a.occ.length, score: a.score }));
@@ -151,7 +180,7 @@ export function lexNearest(core, items, k = 5) {
 const BLOCKS = [["새벽", 0, 360], ["아침", 360, 720], ["낮", 720, 1080], ["저녁", 1080, 1320], ["밤", 1320, 1440]];
 const statOf = (occ) => {
   const timed = occ.filter((o) => o.start != null), len = occ.filter((o) => o.mins != null).map((o) => o.mins);
-  const start = timed.length >= Math.max(2, occ.length * 0.5) ? snap(median(timed.map((o) => o.start)), 10) : null; // 절반 넘게 시각이 있을 때만 '보통 시각'
+  const start = timed.length >= Math.max(2, occ.length * 0.5) ? snapHM(median(timed.map((o) => o.start))) : null; // 절반 넘게 시각이 있을 때만 '보통 시각'
   const done = occ.reduce((t, o) => t + o.done, 0);
   return { n: occ.length, done, rate: occ.length ? done / occ.length : 0, start: start == null ? null : toHM(start), mins: len.length ? snap(median(len), 5) || null : null };
 };
@@ -170,16 +199,21 @@ export function buildProfile(rows, { today, targets = [today], alias = null, all
   const acts = all.filter((a) => a.occ.length >= 2).sort((a, b) => b.score - a.score).slice(0, 12)
     .map((a) => ({ key: a.key, label: labelOf(a), ...statOf(a.occ), last: a.occ.reduce((d, o) => (o.day > d ? o.day : d), "") }));
 
-  // 그 요일마다: 기록이 있는 지난 같은 요일 8번 가운데 절반 넘게(적어도 2번) 한 일
+  // 그 요일마다: 기록이 있는 지난 같은 요일 8번 가운데 절반 넘게(적어도 2번) 한 일.
+  // 거의 날마다: 그 요일 기록이 아직 2번이 안 될 때만 — 최근 14일 기록(3일 넘게)의 60% 넘는 날에 한 일. 쓴 지 2주가 안 돼도 초안이 나오게 (daily: { n, of })
+  //             그 요일 기록이 충분하면 요일 쪽을 믿어요 (평일마다 하는 러닝을 토요일 초안에 넣지 않게)
+  const last14 = dayKeys.filter((d) => ageOf(d, today) <= 14), set14 = new Set(last14);
   const weekdays = targets.map((day) => {
     const dow = dowOf(day), past = dayKeys.filter((d) => d < day && dowOf(d) === dow).slice(-8), set = new Set(past);
-    const items = !past.length ? [] : all.map((a) => {
+    const items = all.map((a) => {
       const occ = a.occ.filter((o) => set.has(o.day)), n = new Set(occ.map((o) => o.day)).size;
-      return n >= Math.max(2, Math.ceil(past.length / 2)) ? { key: a.key, label: labelOf(a), ...statOf(occ), n } : null;
+      if (past.length && n >= Math.max(2, Math.ceil(past.length / 2))) return { key: a.key, label: labelOf(a), ...statOf(occ), n };
+      const occ14 = a.occ.filter((o) => set14.has(o.day)), n14 = new Set(occ14.map((o) => o.day)).size;
+      return past.length < 2 && last14.length >= 3 && n14 / last14.length >= 0.6 ? { key: a.key, label: labelOf(a), ...statOf(occ14), n: n14, daily: { n: n14, of: last14.length } } : null;
     }).filter(Boolean).sort((x, y) => (x.start || "99") < (y.start || "99") ? -1 : 1).slice(0, 8);
     // 그 요일에 하루를 여는 시각 (주말은 평일보다 늦게 시작하곤 해요) — 초안에서 옮기는 일 · 밀린 일을 이보다 이르게 놓지 않아요
     const firsts = past.map((d) => days.get(d).filter((o) => o.start != null).map((o) => o.start)).filter((x) => x.length).map((x) => Math.min(...x));
-    return { day, dow, of: past.length, first: firsts.length ? toHM(snap(median(firsts), 10)) : null, items };
+    return { day, dow, of: past.length, first: firsts.length ? toHM(snapHM(median(firsts))) : null, items };
   });
 
   // 최근 8주: 시간대별 완료율 · 최근 4주: 하루 양 · 하루 리듬
@@ -195,13 +229,14 @@ export function buildProfile(rows, { today, targets = [today], alias = null, all
   };
   const timedDays = recent.map((d) => d.filter((o) => o.start != null)).filter((d) => d.length >= 2);
   const rhythm = timedDays.length >= 3
-    ? { first: toHM(snap(median(timedDays.map((d) => Math.min(...d.map((o) => o.start)))), 10)), last: toHM(snap(median(timedDays.map((d) => Math.max(...d.map((o) => o.start + (o.mins || 30))))), 10)) }
+    ? { first: toHM(snapHM(median(timedDays.map((d) => Math.min(...d.map((o) => o.start)))))), last: toHM(snap(median(timedDays.map((d) => Math.max(...d.map((o) => o.start + (o.mins || 30))))), 10)) }
     : null;
 
-  // 밀리는 일: 최근 7일에 이틀 넘게 있었는데 한 번도 못 끝낸 일
+  // 밀리는 일: 최근 7일에 이틀 넘게 있었는데 한 번도 못 끝낸 일 (오늘 끝냈으면 더는 밀린 일이 아니에요)
+  const doneToday = new Set((rows || []).filter((r) => r && r.day === today && r.done && r.text).map((r) => { const k = actParts(r.text).key; return alias?.get(k) || k; }));
   const carry = all.map((a) => {
     const occ = a.occ.filter((o) => o.age <= 7);
-    return occ.length && !occ.some((o) => o.done) ? { key: a.key, label: labelOf(a), days: new Set(occ.map((o) => o.day)).size } : null;
+    return occ.length && !occ.some((o) => o.done) && !doneToday.has(a.key) ? { key: a.key, label: labelOf(a), days: new Set(occ.map((o) => o.day)).size } : null;
   }).filter((c) => c && c.days >= 2).sort((x, y) => y.days - x.days).slice(0, 5);
 
   // 시각을 옮기면 좋은 일: 자주 하는데 거의 못 끝내고(완료 40% 이하), 그 시간대 완료율도 낮을 때 → 완료율이 가장 높은 시간대로
@@ -236,7 +271,7 @@ export function profileText(p, { similar = [], max = 1500, scope = "day", weekda
   if (p.load.days) L.push(`· 하루 평균: 계획 ${p.load.count.toFixed(1)}개${p.load.planned >= 10 ? ` · ${hm(p.load.planned)} 세우고 ${hm(p.load.done)} 끝냄` : ""} (완료 ${pct(p.load.rate)})${fit && p.load.fit ? ` → 알맞은 하루 양 약 ${hm(p.load.fit)}` : ""}`);
   if (p.blocks.length >= 2) L.push(`· 시간대별 완료율: ${p.blocks.map((b) => `${b.name} ${pct(b.rate)}`).join(" · ")}`);
   if (p.rhythm) L.push(`· 하루 리듬: 보통 ${p.rhythm.first}에 시작해서 ${p.rhythm.last}에 끝나요`);
-  if (scope === "day" && weekdayLines) for (const w of p.weekdays) if (w.items.length) L.push(`· ${DOW_KO[w.dow]}요일마다 (${md(w.day)}): ${w.items.map((a) => `${a.label}${a.start ? " " + a.start : ""}${a.mins ? " " + hm(a.mins) : ""} (${w.of}번 중 ${a.n}번${a.rate < 0.5 ? `, 끝낸 건 ${a.done}번` : ""})`).join(" | ")}`);
+  if (scope === "day" && weekdayLines) for (const w of p.weekdays) if (w.items.length) L.push(`· ${DOW_KO[w.dow]}요일마다 (${md(w.day)}): ${w.items.map((a) => `${a.label}${a.start ? " " + a.start : ""}${a.mins ? " " + hm(a.mins) : ""} (${a.daily ? "거의 날마다" : `${w.of}번 중 ${a.n}번`}${a.rate < 0.5 ? `, 끝낸 건 ${a.done}번` : ""})`).join(" | ")}`);
   if (p.carry.length) L.push(`· 밀리고 있는 일: ${p.carry.map((c) => `${c.label} (최근 7일 중 ${c.days}일 못 끝냄)`).join(" | ")}`);
   if (p.shift.length) L.push(`· 시각을 옮기면 좋은 일: ${p.shift.map((x) => `${x.label} (보통 ${x.start} · 완료 ${pct(x.rate)} → 완료율이 높은 ${x.to}에)`).join(" | ")}`);
   const sim = similar.map((s) => s.item).filter(Boolean), shown = new Set(sim.map((a) => a.key));
@@ -257,7 +292,7 @@ export function profileText(p, { similar = [], max = 1500, scope = "day", weekda
 }
 
 // ---------- 5) 초안 · 근거 — AI 가 알아서 하길 기대하지 않고 서버가 직접 계산해요 (작은 모델로 내려가도 내 습관대로 나오게) ----------
-const whyHabit = (w, a) => `${DOW_KO[w.dow]}요일마다 · ${w.of}번 중 ${a.n}번`;
+const whyHabit = (w, a) => (a.daily ? `거의 날마다 · ${a.daily.of}일 중 ${a.daily.n}일` : `${DOW_KO[w.dow]}요일마다 · ${w.of}번 중 ${a.n}번`);
 const whyCarry = (c) => `최근 7일 중 ${c.days}일 밀림`;
 const blockName = (min) => (min == null ? null : (BLOCKS.find(([, from, to]) => min >= from && min < to) || [null])[0]);
 // 옮긴 일의 근거 — at: 실제로 놓인 시각(분). 못 끝내던 시간대에 그대로 있으면 사실만 말해요
@@ -279,7 +314,7 @@ export function draftDay(p, { day, nowMin = null, taken = [] } = {}) {
   for (const a of w.items) {
     if (has.has(a.key)) continue;
     const sh = shift.get(a.key), ca = carry.get(a.key), base = { key: a.key, label: a.label };
-    if (sh) floating.push({ ...base, mins: a.mins || 30, kind: "shift", shift: sh });
+    if (sh) floating.push({ ...base, mins: a.mins || 30, kind: "shift", shift: sh, orig: toMin(a.start), back: ca ? { kind: "carry", why: whyCarry(ca) } : { kind: "habit", why: whyHabit(w, a) } });
     else if (a.start == null && ca) floating.push({ ...base, mins: Math.min(40, a.mins || 30), kind: "carry", why: whyCarry(ca) });
     else fixed.push({ ...base, start: toMin(a.start), mins: a.mins || (a.start ? 30 : null), kind: ca ? "carry" : "habit", why: ca ? whyCarry(ca) : whyHabit(w, a) });
   }
@@ -297,12 +332,17 @@ export function draftDay(p, { day, nowMin = null, taken = [] } = {}) {
   const lo = toMin(w.first) ?? toMin(p.rhythm?.first) ?? 7 * 60;
   const good = p.blocks.filter((b) => b.rate >= 0.5).sort((a, b) => b.rate - a.rate).map((b) => BLOCKS.find((x) => x[0] === b.name));
   for (const it of floating) {
+    if (!good.length) { // 잘 끝내는 시간대를 모를 때 (시각 없이 쓰거나 어디서도 절반을 못 끝낼 때): 옮길 곳이 없어요 → 하던 시각 그대로, 시각이 없던 일은 시각 없이
+      if (it.orig == null) out.push({ ...it, start: null });
+      else if ((now == null || it.orig >= now) && !overlaps(busy, it.orig, it.orig + it.mins)) { busy.push([it.orig, it.orig + it.mins]); out.push({ ...it, ...it.back, start: it.orig }); }
+      continue;
+    }
     let s = null;
     for (const [, from, to] of good) { s = freeFrom(busy, Math.max(from, lo, now ?? 0), to, it.mins); if (s != null) break; }
     if (s == null) continue; // 오늘은 남은 좋은 시간이 없어요 → 내일 초안에
     busy.push([s, s + it.mins]); out.push({ ...it, start: s, ...(it.shift ? { why: whyShift(it.shift, s) } : {}) });
   }
-  return out.sort((a, b) => (a.start ?? 1e9) - (b.start ?? 1e9)).slice(0, 10).map(({ shift: _s, ...x }) => ({ ...x, start: x.start == null ? null : toHM(x.start) }));
+  return out.sort((a, b) => (a.start ?? 1e9) - (b.start ?? 1e9)).slice(0, 10).map(({ shift: _s, orig: _o, back: _b, ...x }) => ({ ...x, start: x.start == null ? null : toHM(x.start) }));
 }
 /** 프롬프트에 넣을 초안 줄 — 근거는 옮긴 일 · 밀린 일에만 (평소대로인 일은 이름 · 시각 · 길이만) */
 export const draftText = (d) => d.map((x) => `- ${x.start || "(시각 없이)"} ${x.label}${x.mins ? ` ${x.mins}분` : ""}${x.kind !== "habit" ? ` (${x.why})` : ""}`).join("\n");
@@ -331,7 +371,7 @@ export function explain(p, { day, similar = [] } = {}) {
 /** 조건 없이 '평소대로 오늘/내일 계획 짜 줘' 인가 → { day: "today"|"tomorrow" } | null. 주제 · 시간 · 숫자가 있거나, 주 · 달 계획이거나, 바로 넣으라는 말이면 아니에요 */
 export function isPlainAsk(text) {
   const t = String(text ?? "").normalize("NFKC").trim();
-  if (!t || t.length > 60 || /\d|이번 ?주|다음 ?주|이번 ?달|주간|월간|넣어|등록|옮겨|지워|빼 ?줘/.test(t)) return null;
+  if (!t || t.length > 60 || /\d|모레|글피|요일|주말|다음|이번 ?주|이번 ?달|주간|월간|넣어|등록|옮겨|지워|빼 ?줘/.test(t)) return null; // 오늘 · 내일이 아닌 날은 초안이 없어요
   if (!/(짜|세워|만들어|제안|추천)/.test(t) || queryCore(t)) return null;
   return { day: /내일/.test(t) ? "tomorrow" : "today" };
 }

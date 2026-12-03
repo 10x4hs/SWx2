@@ -447,11 +447,12 @@ export function registerBrain(on, { json, body, fail, uid, now, indexStmts, MAX_
     const { results: plans } = seen.length ? await env.DB.prepare(`SELECT scope, period, text, done, start, mins FROM plans WHERE user_id = ? AND period IN (${seen.map(() => "?").join(",")}) ORDER BY scope, period, start, created_at`).bind(user.id, ...seen).all() : { results: [] };
     const { results: recent } = await env.DB.prepare("SELECT day, SUM(CASE WHEN kind = 'focus' THEN mins ELSE 0 END) AS mins FROM logs WHERE user_id = ? GROUP BY day ORDER BY day DESC LIMIT 7").bind(user.id).all().catch(() => ({ results: [] }));
     const scopeKo = { day: "오늘", week: "이번 주", month: "이번 달" }[scope];
-    const withDow = (d) => `${d}(${DOW_KO[dowOf(d)]})`, lastDay = addDays(day, 14);
+    const withDow = (d) => `${d}(${DOW_KO[dowOf(d)]})`, lastDay = addDays(day, 60);
     const pat = await planPatterns(env, user, { today: day, time, query: msgs[msgs.length - 1].content.slice(0, 300), scope }).catch((e) => { console.warn("plan patterns failed —", e?.message || e); return null; });
     const basis = pat ? { days: pat.days, lines: pat.lines, usual: scope === "day" ? pat.usual : null } : null;
     const plain = scope === "day" && !images.length && msgs.filter((m) => m.role === "user").length === 1 ? isPlainAsk(msgs[msgs.length - 1].content) : null;
     const ready = plain && pat?.drafts.find((d) => d.day === (plain.day === "tomorrow" ? addDays(day, 1) : day));
+    if (ready) await env.DB.prepare("UPDATE ai_quota SET n = n - 1 WHERE user_id = ? AND day = ? AND n > 0").bind(user.id, kstToday()).run().catch(() => {}); // AI 를 안 불렀으니 오늘 AI 횟수에서 도로 빼요 (worker.js aiQuota 가 미리 하나 올려요)
     if (ready) return json({ text: ready.say, model: "내 패턴", steps: [], plan: { scope, day: ready.day === day ? null : ready.day, items: ready.items.map(({ text, start, mins, why }) => ({ text, start, mins, why })) }, changed: false, basis });
     const system = [
       `너는 공부 앱 안의 계획 코치야. 대화 상대는 ${user.display_name}. 지금은 ${withDow(day)} ${time}${scope === "day" ? `, 내일은 ${withDow(addDays(day, 1))}` : ""}. 항상 한국어, 짧고 구체적으로. 마크다운 목록·굵게 정도만 써.`,
@@ -473,7 +474,7 @@ export function registerBrain(on, { json, body, fail, uid, now, indexStmts, MAX_
       const r = { ...r0, steps: [vis.step, ...r0.steps].filter(Boolean) };
       let plan = null;
       const m = /```plan\s*([\s\S]*?)```/.exec(r.text);
-      if (m) { try { const j = JSON.parse(m[1]); const items = (Array.isArray(j.items) ? j.items : []).map((x) => ({ text: String(x?.text || "").trim().slice(0, 120), start: /^\d{2}:\d{2}$/.test(x?.start || "") ? x.start : null, mins: Number.isFinite(+x?.mins) && +x.mins > 0 ? Math.min(600, Math.round(+x.mins)) : null })).filter((x) => x.text); const other = scope === "day" && typeof j.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(j.day) && j.day > day && j.day <= lastDay ? j.day : null; const whyOf = scope === "day" && pat ? pat.why(other || day) : null; if (items.length) plan = { scope, day: other, items: items.map((x) => ({ ...x, why: whyOf?.(x.text, x.start) || null })) }; } catch {} }
+      if (m) { try { const j = JSON.parse(m[1]); const items = (Array.isArray(j.items) ? j.items : []).map((x) => ({ text: String(x?.text || "").trim().slice(0, 120), start: /^\d{2}:\d{2}$/.test(x?.start || "") ? x.start : null, mins: Number.isFinite(+x?.mins) && +x.mins > 0 ? Math.min(600, Math.round(+x.mins)) : null })).filter((x) => x.text); const jd = scope === "day" && typeof j.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(j.day) && j.day !== day ? j.day : null, other = jd && jd > day && jd <= lastDay ? jd : null; const whyOf = scope === "day" && pat ? pat.why(other || day) : null; if (items.length && (!jd || other)) plan = { scope, day: other, items: items.map((x) => ({ ...x, why: whyOf?.(x.text, x.start) || null })) }; } catch {} }
       return json({ image_note: vis.note || undefined, text: r.text.replace(/```plan[\s\S]*?```/g, "").trim(), model: r.model, steps: r.steps, plan, changed: r.steps.some((s) => WRITE_TOOLS.has(s.name)), basis });
     } catch (e) { fail(e.status || 502, e.message || "AI 답을 받지 못했어요."); }
   });
