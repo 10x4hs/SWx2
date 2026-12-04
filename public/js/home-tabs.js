@@ -21,7 +21,7 @@ const bar = (home, label, tabs, on, extra = "") =>
   `<div class="home-tabs" data-home="${home}"><nav class="seg glass home-tabs-nav" aria-label="${label}">${tabs.map(([k, l, h]) => `<a href="${h()}" data-tab="${k}"${cur(k, on)}>${l}</a>`).join("")}</nav>${extra}</div>`;
 
 /** Plan 탭 줄 — on: cal | list | board | goals | ai */
-export const planTabs = (on) => bar("plan", "Plan", PLAN, on, `<a class="btn sm ghost home-tabs-ai" href="#/planner" data-tab="ai"${cur("ai", on)}>AI로 짜기</a>`);
+export const planTabs = (on) => bar("plan", "Plan", PLAN, on, `<a class="btn sm ghost home-tabs-ai" href="#/planner${on === "goals" ? "" : "/day"}" data-tab="ai"${cur("ai", on)}>AI로 짜기</a>`); // 시간표 · 체크리스트 · 보드에서는 오늘 계획 짜기로 (내 패턴 초안이 바로 떠요), 목표에서는 보던 기간 그대로
 /** Obsidian 탭 줄 — on: map | notes | graph */
 export const brainTabs = (on) => bar("brain", "Obsidian", BRAIN, on);
 

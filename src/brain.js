@@ -5,6 +5,8 @@ import { noteVectors } from "./rag.js";
 import { runAgent, WRITE_TOOLS, runAgentTool, toolSummary, autoResearch, toolSession, NO_DELETE } from "./agent.js";
 import { cleanImages, withImages } from "./vision.js";
 import { kstToday } from "./lib/day.js";
+import { planPatterns } from "./patterns.js";
+import { addDays, dowOf, DOW_KO, isPlainAsk } from "./lib/plan-patterns.js";
 
 const PRIO_N = { max: 1, xhigh: 2, high: 3, medium: 4, low: 5 }; // 저장값 → AI 에게 보여 주는 1~5순위
 const AI_START = "<!-- ai:start -->", AI_END = "<!-- ai:end -->", MOC_MARK = "<!-- ai:moc -->";
@@ -427,26 +429,43 @@ export function registerBrain(on, { json, body, fail, uid, now, indexStmts, MAX_
     return json({ text: reply, model: used, steps, changed: done.length > 0, question: !wrote && data?.question ? data.question : null });
   });
   // ---------- 계획 AI: 대화로 계획을 짜고, 마지막에 ```plan JSON 으로 넣을 항목을 제안해요 ----------
-  // body: { messages:[{role,content}], model?, web?, scope: 'day'|'week'|'month', period: 'D:2026-09-29' 같은 키, periods:{day,week,month,year}, day, time }
+  // body: { messages:[{role,content}], model?, web?, scope: 'day'|'week'|'month', periods:{day,week,month,year}, day, time }
+  // 2026-12-04: 지난 기록에서 뽑은 내 패턴(patterns.js — 자주 하는 일 · 요일 습관 · 시간대별 완료율 · 밀리는 일 · 이번 요청과 비슷한 지난 일)을 근거로 짜요.
+  //   서버가 패턴으로 오늘 · 내일 초안을 직접 만들어 주고, AI 는 그걸 요청에 맞게 고쳐요 (작은 모델로 내려가도 내 습관대로 나오게).
+  //   조건 없는 첫 요청('평소대로 오늘/내일 계획 짜 줘')은 AI 를 부르지 않고 그 초안을 그대로 답해요 (model: "내 패턴") — 바로 나오고 Groq 한도를 안 써요.
+  //   답: plan.items[].why (그 항목의 근거 — AI 가 아니라 기록에서 찾아 붙여요) · plan.day (오늘이 아닌 날 계획일 때) · basis { days, lines, usual } (화면에서 펼쳐 봐요 · usual = 평소 하루에 끝내는 양)
   on("POST", "/ai/plan", async ({ req, env, user }) => {
     const b = await body(req);
     const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim()).slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 6000) }));
     if (!msgs.length || msgs[msgs.length - 1].role !== "user") fail(400, "무엇을 계획할지 적어 주세요.");
     const images = cleanImages(b.images, fail);
     const scope = ["day", "week", "month"].includes(b.scope) ? b.scope : "week";
+    const day = typeof b.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.day) ? b.day : kstToday(), time = typeof b.time === "string" && /^\d{2}:\d{2}$/.test(b.time) ? b.time : "";
+    const tomorrowKey = "D:" + addDays(day, 1);
     const periods = b.periods && typeof b.periods === "object" ? Object.values(b.periods).filter((x) => typeof x === "string" && /^[DWMY]:[\d\-W]+$/.test(x)) : [];
-    const { results: plans } = periods.length ? await env.DB.prepare(`SELECT scope, period, text, done, start, mins FROM plans WHERE user_id = ? AND period IN (${periods.map(() => "?").join(",")}) ORDER BY scope, start, created_at`).bind(user.id, ...periods).all() : { results: [] };
+    const seen = scope === "day" && periods.length ? [...new Set([...periods, tomorrowKey])] : periods; // 하루 계획은 내일 것도 같이 봐요 ('내일 계획 짜 줘')
+    const { results: plans } = seen.length ? await env.DB.prepare(`SELECT scope, period, text, done, start, mins FROM plans WHERE user_id = ? AND period IN (${seen.map(() => "?").join(",")}) ORDER BY scope, period, start, created_at`).bind(user.id, ...seen).all() : { results: [] };
     const { results: recent } = await env.DB.prepare("SELECT day, SUM(CASE WHEN kind = 'focus' THEN mins ELSE 0 END) AS mins FROM logs WHERE user_id = ? GROUP BY day ORDER BY day DESC LIMIT 7").bind(user.id).all().catch(() => ({ results: [] }));
     const scopeKo = { day: "오늘", week: "이번 주", month: "이번 달" }[scope];
+    const withDow = (d) => `${d}(${DOW_KO[dowOf(d)]})`, lastDay = addDays(day, 60);
+    const pat = await planPatterns(env, user, { today: day, time, query: msgs[msgs.length - 1].content.slice(0, 300), scope }).catch((e) => { console.warn("plan patterns failed —", e?.message || e); return null; });
+    const basis = pat ? { days: pat.days, lines: pat.lines, usual: scope === "day" ? pat.usual : null } : null;
+    const plain = scope === "day" && !images.length && msgs.filter((m) => m.role === "user").length === 1 ? isPlainAsk(msgs[msgs.length - 1].content) : null;
+    const ready = plain && pat?.drafts.find((d) => d.day === (plain.day === "tomorrow" ? addDays(day, 1) : day));
+    if (ready) await env.DB.prepare("UPDATE ai_quota SET n = n - 1 WHERE user_id = ? AND day = ? AND n > 0").bind(user.id, kstToday()).run().catch(() => {}); // AI 를 안 불렀으니 오늘 AI 횟수에서 도로 빼요 (worker.js aiQuota 가 미리 하나 올려요)
+    if (ready) return json({ text: ready.say, model: "내 패턴", steps: [], plan: { scope, day: ready.day === day ? null : ready.day, items: ready.items.map(({ text, start, mins, why }) => ({ text, start, mins, why })) }, changed: false, basis });
     const system = [
-      `너는 공부 앱 안의 계획 코치야. 대화 상대는 ${user.display_name}. 지금은 ${b.day || ""} ${b.time || ""}. 항상 한국어, 짧고 구체적으로. 마크다운 목록·굵게 정도만 써.`,
+      `너는 공부 앱 안의 계획 코치야. 대화 상대는 ${user.display_name}. 지금은 ${withDow(day)} ${time}${scope === "day" ? `, 내일은 ${withDow(addDays(day, 1))}` : ""}. 항상 한국어, 짧고 구체적으로. 마크다운 목록·굵게 정도만 써.`,
       `목표: ${scopeKo} 계획을 함께 짜는 것. 시간·목표·시험일이 이미 있거나 사용자가 "바로 제안해" 라고 하면 질문하지 말고 합리적으로 가정해서(가정은 한 줄로 밝혀) 바로 계획을 제안해. 정말 모르겠을 때만 질문 1~2개.`,
-      "계획을 제안할 때는 설명 뒤에 반드시 아래 코드 블록을 붙여 (항목 3~8개, text 는 40자 이내, day 계획일 때만 start('HH:MM')·mins 를 넣어):",
+      `계획을 제안할 때는 설명 뒤에 반드시 아래 코드 블록을 붙여 (항목 3~8개, text 는 40자 이내, day 계획일 때만 start('HH:MM')·mins 를 넣어${scope === "day" ? `. 오늘이 아닌 날의 계획이면 맨 위에 "day":"YYYY-MM-DD" 를 넣어 (${lastDay} 까지)` : ""}):`,
       "```plan\n{\"items\":[{\"text\":\"할 일\",\"start\":\"19:00\",\"mins\":50}]}\n```",
-      plans.length ? `## 이미 있는 계획\n${plans.map((p) => `- [${p.done ? "x" : " "}] (${p.scope}) ${p.text}${p.start ? " " + p.start : ""}${p.mins ? " " + p.mins + "분" : ""}`).join("\n")}` : "## 이미 있는 계획\n(없음)",
+      plans.length ? `## 이미 있는 계획\n${plans.map((p) => `- [${p.done ? "x" : " "}] (${p.period === tomorrowKey ? "내일" : p.scope}) ${p.text}${p.start ? " " + p.start : ""}${p.mins ? " " + p.mins + "분" : ""}`).join("\n")}` : "## 이미 있는 계획\n(없음)",
       recent.length ? `## 최근 7일 집중 시간(분)\n${recent.map((r) => `${r.day}: ${r.mins || 0}`).join(", ")}` : "",
+      pat ? `## 내 패턴 (지난 하루 계획에서 계산한 사실)\n${pat.text}` : "",
+      pat?.drafts.length ? `## 패턴으로 만든 초안\n${pat.drafts.map((d) => `${d.day === day ? `오늘 ${withDow(day)}${time ? ` — 지금 ${time} 뒤` : ""}` : `내일 ${withDow(d.day)}`}:\n${d.items.map((x) => `- ${x.start || "(시각 없이)"} ${x.text}${x.mins ? ` ${x.mins}분` : ""}${x.kind !== "habit" ? ` (${x.why})` : ""}`).join("\n")}`).join("\n")}\n\n초안 쓰는 법: 오늘 · 내일 계획은 이 초안에서 시작해서 plan 코드 블록으로 제안해. 사용자가 바꾸라고 한 것(쓸 수 있는 시간 · 목표 · 더하거나 뺄 일)만 바꾸고, 나머지 줄은 이름 · 시각 · 길이를 그대로 옮겨 적어. 새 일은 사용자가 말했거나 '비슷한 지난 일'에 있을 때만 더해. 초안은 제안일 뿐이야 — 사용자가 등록을 시키기 전에는 add_plan 을 쓰지 마.`
+        : pat ? "패턴 쓰는 법: 자주 하는 일은 보통 하던 시각과 길이로 제안하고, 완료율이 낮은 시간대에는 가벼운 일만 둬. 밀리고 있는 일을 먼저 챙겨. 사용자가 다르게 말하면 그 말이 먼저야. 패턴에 없는 숫자를 지어내지 마." : "",
       "이미 있는 계획과 겹치는 항목은 제안하지 마. 기록에 없는 걸 있는 것처럼 말하지 마.",
-      `사용자가 "넣어 줘/등록해 줘/옮겨 줘" 처럼 바로 실행을 시키면 제안 카드 대신 add_plan·update_plan 도구로 직접 해 (오늘 날짜는 ${b.day || ""}, 시간은 24시간 HH:MM). 그때는 plan 코드 블록을 붙이지 마. 지워 달라고 하면 "${NO_DELETE}" 라고 답해.`,
+      `사용자가 "넣어 줘/등록해 줘/옮겨 줘" 처럼 바로 실행을 시키면 제안 카드 대신 add_plan·update_plan 도구로 직접 해 (오늘 날짜는 ${day}, 시간은 24시간 HH:MM). 그때는 plan 코드 블록을 붙이지 마. 지워 달라고 하면 "${NO_DELETE}" 라고 답해.`,
     ].filter(Boolean).join("\n\n");
     try {
       const vis = await withImages(env, msgs[msgs.length - 1].content, images);
@@ -455,8 +474,8 @@ export function registerBrain(on, { json, body, fail, uid, now, indexStmts, MAX_
       const r = { ...r0, steps: [vis.step, ...r0.steps].filter(Boolean) };
       let plan = null;
       const m = /```plan\s*([\s\S]*?)```/.exec(r.text);
-      if (m) { try { const j = JSON.parse(m[1]); const items = (Array.isArray(j.items) ? j.items : []).map((x) => ({ text: String(x?.text || "").trim().slice(0, 120), start: /^\d{2}:\d{2}$/.test(x?.start || "") ? x.start : null, mins: Number.isFinite(+x?.mins) && +x.mins > 0 ? Math.min(600, Math.round(+x.mins)) : null })).filter((x) => x.text); if (items.length) plan = { scope, items }; } catch {} }
-      return json({ image_note: vis.note || undefined, text: r.text.replace(/```plan[\s\S]*?```/g, "").trim(), model: r.model, steps: r.steps, plan, changed: r.steps.some((s) => WRITE_TOOLS.has(s.name)) });
+      if (m) { try { const j = JSON.parse(m[1]); const items = (Array.isArray(j.items) ? j.items : []).map((x) => ({ text: String(x?.text || "").trim().slice(0, 120), start: /^\d{2}:\d{2}$/.test(x?.start || "") ? x.start : null, mins: Number.isFinite(+x?.mins) && +x.mins > 0 ? Math.min(600, Math.round(+x.mins)) : null })).filter((x) => x.text); const jd = scope === "day" && typeof j.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(j.day) && j.day !== day ? j.day : null, other = jd && jd > day && jd <= lastDay ? jd : null; const whyOf = scope === "day" && pat ? pat.why(other || day) : null; if (items.length && (!jd || other)) plan = { scope, day: other, items: items.map((x) => ({ ...x, why: whyOf?.(x.text, x.start) || null })) }; } catch {} }
+      return json({ image_note: vis.note || undefined, text: r.text.replace(/```plan[\s\S]*?```/g, "").trim(), model: r.model, steps: r.steps, plan, changed: r.steps.some((s) => WRITE_TOOLS.has(s.name)), basis });
     } catch (e) { fail(e.status || 502, e.message || "AI 답을 받지 못했어요."); }
   });
 }
