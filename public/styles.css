@@ -1848,6 +1848,10 @@ a.btn { text-decoration: none; }
 .pl-hero .pl-basis dl { text-align: left; }
 .pl-hero .pl-plan { width: 100%; max-width: 520px; text-align: left; }
 .pl-total { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+/* 요일별 시간표 제안 (2026-12-04): 날마다 한 묶음 */
+.pl-day { display: grid; gap: 4px; }
+.pl-day + .pl-day { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pl-day h4 { margin: 0 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: var(--fs-sm); font-weight: 650; }
 .pl-plan-h { gap: 10px; flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .pl-basis summary::after { transition: none; } }
 .pl-compose { padding: 10px 20px 16px; }

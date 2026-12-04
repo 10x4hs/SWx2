@@ -57,7 +57,8 @@ export function actParts(text) {
 }
 
 // ---------- 2) 이름별로 모으기 ----------
-// Map key → { key, labels: Map(label → 횟수), raws: Map(원래 글 → 횟수), score, occ: [{ day, age, dow, start(분)|null, mins|null, done }] }
+// Map key → { key, labels: Map(label → 횟수), raws: Map(원래 글 → 횟수), score, occ: [{ day, age, dow, start(분)|null, mins|null, done, focus(분)|null }] }
+// rows[].focus: 그 계획으로 타이머를 켜서 실제로 집중한 분 (logs kind 'focus' 의 합 — 없으면 null)
 function group(rows, today, alias) {
   const m = new Map();
   for (const r of rows || []) {
@@ -71,7 +72,7 @@ function group(rows, today, alias) {
     a.raws.set(raw, (a.raws.get(raw) || 0) + 1);
     a.score += 0.5 ** (age / HALF_LIFE);
     const mins = Number.isFinite(+r.mins) && +r.mins > 0 ? +r.mins : null;
-    a.occ.push({ day: r.day, age, dow: dowOf(r.day), start: toMin(r.start), mins, done: r.done ? 1 : 0 });
+    a.occ.push({ day: r.day, age, dow: dowOf(r.day), start: toMin(r.start), mins, done: r.done ? 1 : 0, focus: Number.isFinite(+r.focus) && +r.focus > 0 ? +r.focus : null });
   }
   return m;
 }
@@ -181,9 +182,21 @@ const BLOCKS = [["새벽", 0, 360], ["아침", 360, 720], ["낮", 720, 1080], ["
 const statOf = (occ) => {
   const timed = occ.filter((o) => o.start != null), len = occ.filter((o) => o.mins != null).map((o) => o.mins);
   const start = timed.length >= Math.max(2, occ.length * 0.5) ? snapHM(median(timed.map((o) => o.start))) : null; // 절반 넘게 시각이 있을 때만 '보통 시각'
-  const done = occ.reduce((t, o) => t + o.done, 0);
-  return { n: occ.length, done, rate: occ.length ? done / occ.length : 0, start: start == null ? null : toHM(start), mins: len.length ? snap(median(len), 5) || null : null };
+  const done = occ.reduce((t, o) => t + o.done, 0), focus = occ.filter((o) => o.focus != null).map((o) => o.focus);
+  return {
+    n: occ.length, done, rate: occ.length ? done / occ.length : 0, start: start == null ? null : toHM(start), mins: len.length ? snap(median(len), 5) || null : null,
+    real: focus.length >= 3 ? snap(median(focus), 5) || null : null, // 실제 집중(타이머) — 3번 넘게 잰 일만
+  };
 };
+// 초안 길이: 실제 집중이 계획과 20% 넘게 다르면 실제에 맞춰요 (10분 단위 · 15분 ~ 계획의 두 배) → { mins, was? }
+function fitLen(st, mins) {
+  const real = st?.real;
+  if (!real) return { mins };
+  if (!mins) return { mins: Math.max(15, snap(real, 10)) };
+  if (Math.abs(real - mins) / mins <= 0.2) return { mins };
+  const to = Math.min(mins * 2, Math.max(15, snap(real, 10)));
+  return to === mins ? { mins } : { mins: to, was: mins };
+}
 /**
  * rows → 패턴. today: 오늘(그 전날까지가 지난 기록), targets: 요일 패턴을 볼 날들 (보통 오늘 · 내일), alias: aliasMap 결과
  * { span, acts, weekdays, blocks, load, rhythm, carry, shift, week } (+ all: 모든 일의 통계 — all 을 켰을 때)
@@ -259,13 +272,13 @@ export function buildProfile(rows, { today, targets = [today], alias = null, all
 // ---------- 4) 프롬프트에 넣을 글 ----------
 const pct = (x) => Math.round(x * 100) + "%";
 const md = (day) => `${+day.slice(5, 7)}/${+day.slice(8, 10)}`;
-const actLine = (a) => `${a.label} — ${[a.start ? `보통 ${a.start}` : "", a.mins ? hm(a.mins) : "", `${a.n}번`, `완료 ${pct(a.rate)}`].filter(Boolean).join(" · ")}`;
+const actLine = (a) => `${a.label} — ${[a.start ? `보통 ${a.start}` : "", a.mins ? hm(a.mins) : "", a.real && a.real !== a.mins ? `실제 집중 ${hm(a.real)}` : "", `${a.n}번`, `완료 ${pct(a.rate)}`].filter(Boolean).join(" · ")}`;
 /**
  * 기록이 3일 미만이면 "" (패턴이라 부를 게 없어요). similar: nearest() 결과 (이번 요청과 비슷한 지난 일), scope 가 day 일 때만 요일 줄을 넣어요.
  * weekdayLines: false 면 요일 줄을 빼요 — 프롬프트에는 그 대신 초안(draftText)이 들어가요 (같은 내용을 두 번 보내지 않게).
  * fit: false 면 '알맞은 하루 양'을 빼요 — 작은 모델이 이 숫자에 맞추려고 초안의 길이를 제멋대로 줄여서 (2026-12-04 gpt-oss-20b 로 확인), 화면에서만 보여 줘요
  */
-export function profileText(p, { similar = [], max = 1500, scope = "day", weekdayLines = true, fit = true } = {}) {
+export function profileText(p, { similar = [], max = 1500, scope = "day", weekdayLines = true, fit = true, goals = [] } = {}) {
   if (!p || p.span.days < 3) return "";
   const L = [`[지난 ${p.span.days}일 기록 (${md(p.span.from)}~${md(p.span.to)})]`];
   if (p.load.days) L.push(`· 하루 평균: 계획 ${p.load.count.toFixed(1)}개${p.load.planned >= 10 ? ` · ${hm(p.load.planned)} 세우고 ${hm(p.load.done)} 끝냄` : ""} (완료 ${pct(p.load.rate)})${fit && p.load.fit ? ` → 알맞은 하루 양 약 ${hm(p.load.fit)}` : ""}`);
@@ -273,6 +286,7 @@ export function profileText(p, { similar = [], max = 1500, scope = "day", weekda
   if (p.rhythm) L.push(`· 하루 리듬: 보통 ${p.rhythm.first}에 시작해서 ${p.rhythm.last}에 끝나요`);
   if (scope === "day" && weekdayLines) for (const w of p.weekdays) if (w.items.length) L.push(`· ${DOW_KO[w.dow]}요일마다 (${md(w.day)}): ${w.items.map((a) => `${a.label}${a.start ? " " + a.start : ""}${a.mins ? " " + hm(a.mins) : ""} (${a.daily ? "거의 날마다" : `${w.of}번 중 ${a.n}번`}${a.rate < 0.5 ? `, 끝낸 건 ${a.done}번` : ""})`).join(" | ")}`);
   if (p.carry.length) L.push(`· 밀리고 있는 일: ${p.carry.map((c) => `${c.label} (최근 7일 중 ${c.days}일 못 끝냄)`).join(" | ")}`);
+  if (goals.length) L.push(`· 아직 손 안 댄 목표: ${goals.map((g) => `${g.text} (${g.scope === "week" ? "이번 주" : "이번 달"}${g.label !== g.text ? ` · 관련된 일 ${g.label}` : ""})`).join(" | ")}`);
   if (p.shift.length) L.push(`· 시각을 옮기면 좋은 일: ${p.shift.map((x) => `${x.label} (보통 ${x.start} · 완료 ${pct(x.rate)} → 완료율이 높은 ${x.to}에)`).join(" | ")}`);
   const sim = similar.map((s) => s.item).filter(Boolean), shown = new Set(sim.map((a) => a.key));
   if (sim.length) L.push(`· 이번 요청과 비슷한 지난 일: ${sim.map(actLine).join(" | ")}`);
@@ -302,23 +316,30 @@ const freeFrom = (busy, from, to, mins) => { for (let t = Math.ceil(from / 10) *
 /**
  * 그날 초안 — 그 요일마다 하던 일을 하던 시각에, '시각을 옮기면 좋은 일'과 밀린 일은 잘 끝내는 시간대의 빈 시각에.
  * day: p.weekdays 에 있는 날 · nowMin: 오늘이면 지금(분) — 지난 시각은 빼요 · taken: 그날 이미 있는 계획 [{ key, start(분)|null, mins }]
- * → [{ key, label, start "HH:MM"|null, mins|null, kind: habit|shift|carry, why }]
+ * extra: 넣을 목표 항목 (goalNeeds) — 그날 할 일과 같은 일이면 그 줄의 근거를 목표로 바꾸고, 아니면 잘 끝내는 시간대에 놓아요
+ * carry: false 면 요일 습관이 아닌 밀린 일은 넣지 않아요 (주간 초안의 둘째 날부터)
+ * 길이: 타이머로 잰 실제 집중이 계획과 많이 다르면 실제에 맞춰요 (was = 원래 길이, 근거 끝에 "실제론 …")
+ * → [{ key, label, start "HH:MM"|null, mins|null, kind: habit|shift|carry|goal, why, goal?, was? }]
  */
-export function draftDay(p, { day, nowMin = null, taken = [] } = {}) {
+export function draftDay(p, { day, nowMin = null, taken = [], extra = [], carry: withCarry = true } = {}) {
   const w = p?.weekdays?.find((x) => x.day === day);
   if (!w || p.span.days < 3) return [];
   const has = new Set(taken.map((t) => t.key)), busy = taken.filter((t) => t.start != null).map((t) => [t.start, t.start + (t.mins || 30)]);
   const now = nowMin == null ? null : Math.ceil(nowMin / 10) * 10;
   const shift = new Map(p.shift.map((x) => [x.key, x])), carry = new Map(p.carry.map((c) => [c.key, c])), stat = new Map((p.all || p.acts).map((a) => [a.key, a]));
-  const fixed = [], floating = [];
+  const fixed = [], floating = [], goalBy = new Map(extra.filter((g) => !has.has(g.key)).map((g) => [g.key, g]));
+  const asGoal = (key) => { const g = goalBy.get(key); if (!g) return null; goalBy.delete(key); return { kind: "goal", why: g.why, goal: g.goal }; };
   for (const a of w.items) {
     if (has.has(a.key)) continue;
-    const sh = shift.get(a.key), ca = carry.get(a.key), base = { key: a.key, label: a.label };
-    if (sh) floating.push({ ...base, mins: a.mins || 30, kind: "shift", shift: sh, orig: toMin(a.start), back: ca ? { kind: "carry", why: whyCarry(ca) } : { kind: "habit", why: whyHabit(w, a) } });
-    else if (a.start == null && ca) floating.push({ ...base, mins: Math.min(40, a.mins || 30), kind: "carry", why: whyCarry(ca) });
-    else fixed.push({ ...base, start: toMin(a.start), mins: a.mins || (a.start ? 30 : null), kind: ca ? "carry" : "habit", why: ca ? whyCarry(ca) : whyHabit(w, a) });
+    const sh = shift.get(a.key), ca = carry.get(a.key), base = { key: a.key, label: a.label, ...asGoal(a.key) };
+    const own = base.goal ? { kind: "goal", why: base.why } : null; // 목표와 같은 일이면 근거는 목표
+    if (sh) floating.push({ kind: "shift", ...base, mins: a.mins || 30, shift: own ? null : sh, orig: toMin(a.start), back: own || (ca ? { kind: "carry", why: whyCarry(ca) } : { kind: "habit", why: whyHabit(w, a) }) });
+    else if (a.start == null && ca) floating.push({ kind: "carry", why: whyCarry(ca), ...base, mins: Math.min(40, a.mins || 30) });
+    else fixed.push({ kind: ca ? "carry" : "habit", why: ca ? whyCarry(ca) : whyHabit(w, a), ...base, start: toMin(a.start), mins: a.mins || (a.start ? 30 : null) });
   }
-  for (const c of p.carry) if (!has.has(c.key) && !w.items.some((a) => a.key === c.key)) floating.push({ key: c.key, label: c.label, mins: Math.min(40, stat.get(c.key)?.mins || 30), kind: "carry", why: whyCarry(c) });
+  if (withCarry) for (const c of p.carry) if (!has.has(c.key) && !w.items.some((a) => a.key === c.key)) floating.push({ kind: "carry", why: whyCarry(c), key: c.key, label: c.label, ...asGoal(c.key), mins: Math.min(40, stat.get(c.key)?.mins || 30) });
+  for (const g of goalBy.values()) floating.push({ key: g.key, label: g.label, mins: g.mins, kind: "goal", why: g.why, goal: g.goal });
+  for (const it of [...fixed, ...floating]) Object.assign(it, fitLen(stat.get(it.key), it.mins)); // 실제 집중 시간으로 길이 보정
 
   const out = [];
   for (const it of fixed) { // 하던 시각에 — 그 시각에 다른 계획이 있으면 바로 뒤 빈 시각 (3시간 안)
@@ -342,16 +363,17 @@ export function draftDay(p, { day, nowMin = null, taken = [] } = {}) {
     if (s == null) continue; // 오늘은 남은 좋은 시간이 없어요 → 내일 초안에
     busy.push([s, s + it.mins]); out.push({ ...it, start: s, ...(it.shift ? { why: whyShift(it.shift, s) } : {}) });
   }
-  return out.sort((a, b) => (a.start ?? 1e9) - (b.start ?? 1e9)).slice(0, 10).map(({ shift: _s, orig: _o, back: _b, ...x }) => ({ ...x, start: x.start == null ? null : toHM(x.start) }));
+  return out.sort((a, b) => (a.start ?? 1e9) - (b.start ?? 1e9)).slice(0, 10).map(({ shift: _s, orig: _o, back: _b, ...x }) => ({ ...x, start: x.start == null ? null : toHM(x.start), ...(x.was ? { why: `${x.why} · 실제론 ${hm(x.mins)}` } : {}) }));
 }
 /** 프롬프트에 넣을 초안 줄 — 근거는 옮긴 일 · 밀린 일에만 (평소대로인 일은 이름 · 시각 · 길이만) */
 export const draftText = (d) => d.map((x) => `- ${x.start || "(시각 없이)"} ${x.label}${x.mins ? ` ${x.mins}분` : ""}${x.kind !== "habit" ? ` (${x.why})` : ""}`).join("\n");
 /**
  * 제안 항목의 근거를 기록에서 찾아 주는 함수를 돌려줘요 — (이름, 시각 "HH:MM"?) → 근거 | null.
- * 순서: 시각을 옮긴 일 → 밀린 일 → 그 요일마다 하던 일 → 자주 하는 일 → 이번 요청과 비슷해서 찾은 지난 일. 이름이 조금 달라도 들어 있는 말로 찾아요
+ * 순서: 아직 손 안 댄 목표 → 시각을 옮긴 일 → 밀린 일 → 그 요일마다 하던 일 → 자주 하는 일 → 이번 요청과 비슷해서 찾은 지난 일. 이름이 조금 달라도 들어 있는 말로 찾아요
  */
-export function explain(p, { day, similar = [] } = {}) {
+export function explain(p, { day, similar = [], goals = [] } = {}) {
   const w = p.weekdays.find((x) => x.day === day), m = new Map(), put = (k, v) => { if (k && !m.has(k)) m.set(k, v); };
+  for (const g of goals) put(g.key, g.why);
   for (const x of p.shift) put(x.key, (start) => whyShift(x, toMin(start)));
   for (const c of p.carry) put(c.key, whyCarry(c));
   if (w) for (const a of w.items) put(a.key, whyHabit(w, a));
@@ -368,15 +390,21 @@ export function explain(p, { day, similar = [] } = {}) {
 }
 
 // ---------- 6) 조건 없는 요청은 초안을 그대로 답해요 (AI 없이 · 바로 · Groq 한도를 안 써요) ----------
-/** 조건 없이 '평소대로 오늘/내일 계획 짜 줘' 인가 → { day: "today"|"tomorrow" } | null. 주제 · 시간 · 숫자가 있거나, 주 · 달 계획이거나, 바로 넣으라는 말이면 아니에요 */
+/**
+ * 조건 없이 '평소대로 오늘/내일/이번 주/다음 주 계획 짜 줘' 인가 → { day: "today"|"tomorrow"|"week"|"nextweek" } | null.
+ * 주제 · 시간 · 숫자가 있거나, 모레 · 요일 · 주말 · 이번 달 계획이거나, 바로 넣으라는 말이면 아니에요 (초안이 없거나 AI 가 맞춰야 해요)
+ */
+const WEEK_RE = /이번 ?주|금주|주간/, NEXT_RE = /다음 ?주|담주/;
 export function isPlainAsk(text) {
   const t = String(text ?? "").normalize("NFKC").trim();
-  if (!t || t.length > 60 || /\d|모레|글피|요일|주말|다음|이번 ?주|이번 ?달|주간|월간|넣어|등록|옮겨|지워|빼 ?줘/.test(t)) return null; // 오늘 · 내일이 아닌 날은 초안이 없어요
-  if (!/(짜|세워|만들어|제안|추천)/.test(t) || queryCore(t)) return null;
-  return { day: /내일/.test(t) ? "tomorrow" : "today" };
+  const wk = WEEK_RE.test(t) ? "week" : NEXT_RE.test(t) ? "nextweek" : null, rest = t.replace(new RegExp(`${WEEK_RE.source}|${NEXT_RE.source}`, "g"), " ");
+  if (!t || t.length > 60 || /\d|모레|글피|요일|주말|다음|이번 ?달|월간|넣어|등록|옮겨|지워|빼 ?줘/.test(rest)) return null;
+  if (!/(짜|세워|만들어|제안|추천)/.test(t) || queryCore(rest)) return null;
+  return { day: wk || (/내일/.test(rest) ? "tomorrow" : "today") };
 }
 const jong = (w) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0; };
 const josa = (w, a, b) => w + (jong(w) ? a : b);
+const ro = (w) => { const c = String(w).charCodeAt(String(w).length - 1), j = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 : 0; return w + (j && j !== 8 ? "으로" : "로"); }; // 받침 있으면 '으로' (ㄹ 받침은 '로')
 /** 초안을 그대로 답할 때의 설명 (사실만: 무엇을 근거로 했고, 무엇을 옮겼고, 합계가 평소와 어떤지). 초안이 비면 "" */
 export function draftSay(p, items, { day, today } = {}) {
   if (!items?.length) return "";
@@ -388,7 +416,73 @@ export function draftSay(p, items, { day, today } = {}) {
     if (sh && to && to !== sh.from) L.push(`${sh.from}에는 ${pct(sh.rate)}만 끝내던 ${josa(x.label, "은", "는")} ${to}으로 옮겼어요.`);
     else if (ca) L.push(`최근 7일 중 ${ca.days}일 못 끝낸 ${josa(x.label, "을", "를")} 먼저 넣었어요.`);
   }
+  const goals = items.filter((x) => x.kind === "goal"), fixed = items.filter((x) => x.was);
+  if (goals.length) L.push(`아직 손 안 댄 ${goals.map((x) => x.why.replace(/ · .*$/, "")).join(" · ")}에 맞춰 ${goals.map((x) => josa(x.label, "을", "를")).join(" · ")} 넣었어요.`);
+  if (fixed.length) L.push(`타이머로 잰 실제 집중에 맞춰 ${ro(fixed.map((x) => `${x.label} ${hm(x.mins)}`).join(" · "))} 잡았어요.`);
   const total = items.reduce((t, x) => t + (x.mins || 0), 0);
   if (total) L.push(p.load.fit && total > p.load.fit + 30 ? `합계 ${hm(total)} — 평소 끝내는 양(${hm(p.load.done)})보다 많아요.` : `합계 ${hm(total)}이에요.`);
+  return L.join(" ");
+}
+
+// ---------- 7) 목표 → 초안 · 주간 초안 (2026-12-04) ----------
+/** 그 주 월요일 (ISO 주는 월요일에 시작해요) */
+export const mondayOf = (day) => addDays(day, -((dowOf(day) + 6) % 7));
+/** 초안을 만들 날들 — 이번 주: 오늘부터 일요일까지 · 다음 주: 다음 월요일부터 일요일까지 */
+export function weekDays(today, next = false) {
+  const from = next ? addDays(mondayOf(today), 7) : today, to = addDays(mondayOf(today), next ? 13 : 6);
+  const out = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+/** "W:2026-W49" — 화면(public/js/util.js periodKey)과 같은 ISO 주 번호 */
+export function isoWeekKey(day) {
+  const thu = addDays(mondayOf(day), 3), y = +thu.slice(0, 4), w = 1 + Math.floor((ms(thu) - ms(`${y}-01-01`)) / (7 * DAY));
+  return `W:${y}-W${pad(w)}`;
+}
+const shortGoal = (t) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > 16 ? s.slice(0, 15) + "…" : s; };
+/**
+ * 아직 손 안 댄 목표 — goals: 열린 이번 주 · 이번 달 목표 [{ id, scope: week|month, text }] · links: Map(목표 id → 관련된 일 key 들, 벡터 · 낱말로 찾은 것)
+ * 이번 주 목표는 이번 주(월요일부터 오늘까지), 이번 달 목표는 최근 7일에 관련된 일을 한 번도 끝내지 않았고, 오늘 · 앞날에 잡아 둔 것도 없을 때만.
+ * → [{ key, label, mins, kind: "goal", goal, text, scope, why }] (이번 주 목표 먼저 · 많아야 3개)
+ */
+export function goalNeeds(p, goals, { rows = [], alias = null, today, links = new Map() } = {}) {
+  const keyOf = (t) => { const k = actParts(t).key; return alias?.get(k) || k; };
+  const rk = (rows || []).filter((r) => r && r.text).map((r) => ({ day: r.day, done: !!r.done, key: keyOf(r.text) }));
+  const stat = new Map((p.all || p.acts).map((a) => [a.key, a])), mon = mondayOf(today), out = [];
+  for (const g of goals || []) {
+    if (!g?.text || !["week", "month"].includes(g.scope)) continue;
+    const own = keyOf(g.text), keys = new Set([own, ...(links.get(g.id) || [])].filter(Boolean)), from = g.scope === "week" ? mon : addDays(today, -6);
+    if (rk.some((r) => keys.has(r.key) && ((r.done && r.day >= from && r.day <= today) || (!r.done && r.day >= today)))) continue;
+    const act = [...keys].map((k) => stat.get(k)).filter(Boolean).sort((a, b) => b.n - a.n)[0];
+    out.push({
+      key: act?.key || own, label: act?.label || String(g.text).replace(/\s+/g, " ").trim().slice(0, 40), mins: fitLen(act, act?.mins || 60).mins, kind: "goal", goal: g.id, text: g.text, scope: g.scope,
+      why: g.scope === "week" ? `이번 주 목표 「${shortGoal(g.text)}」 · 아직 0번` : `이번 달 목표 「${shortGoal(g.text)}」 · 최근 7일 0번`,
+    });
+  }
+  return out.sort((a, b) => (a.scope === b.scope ? 0 : a.scope === "week" ? -1 : 1)).slice(0, 3);
+}
+/**
+ * 주간 초안 — 날마다 draftDay: 그 요일에 하던 일 · 밀린 일은 첫날만 · 목표는 하루에 하나씩 (못 넣은 날은 다음 날로).
+ * takenOf(day): 그날 이미 있는 계획 · nowMin: 오늘(days 에 today 가 있으면) 지금 → [{ day, items }] (빈 날은 빼요)
+ */
+export function draftWeek(p, { days, today, nowMin = null, goals = [], takenOf = () => [] } = {}) {
+  const pending = [...goals], out = [];
+  days.forEach((day, i) => {
+    const extra = pending.length ? [pending[0]] : [];
+    const items = draftDay(p, { day, nowMin: day === today ? nowMin : null, taken: takenOf(day) || [], extra, carry: i === 0 });
+    if (extra.length && items.some((x) => x.goal === extra[0].goal)) pending.shift();
+    if (items.length) out.push({ day, items });
+  });
+  return out;
+}
+/** 주간 초안을 그대로 답할 때의 설명 */
+export function draftSayWeek(p, w, { today, next = false, goals = [] } = {}) {
+  if (!w?.length) return "";
+  const range = `${md(w[0].day)}~${md(w[w.length - 1].day)}`;
+  const L = [`지난 ${p.span.days}일 기록으로 ${next ? `다음 주(${range})` : w.length === 7 ? `이번 주(${range})` : `이번 주 남은 ${w.length}일(${range})`} 시간표를 요일마다 하던 대로 짰어요.`];
+  const ids = new Set(w.flatMap((d) => d.items.map((x) => x.goal)).filter(Boolean)), gs = goals.filter((g) => ids.has(g.goal));
+  if (gs.length) L.push(`아직 손 안 댄 목표 ${gs.map((g) => `「${shortGoal(g.text)}」`).join(" · ")}도 넣었어요.`);
+  const avg = w.reduce((t, d) => t + d.items.reduce((u, x) => u + (x.mins || 0), 0), 0) / w.length;
+  if (avg) L.push(`하루 평균 ${hm(snap(avg, 10))}이에요.`);
   return L.join(" ");
 }

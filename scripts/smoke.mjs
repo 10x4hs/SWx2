@@ -1037,16 +1037,26 @@ await section("plan-patterns", async () => {
     for (const x of rows.splice(-(i <= 3 ? 4 : 3))) rows.push([day(-i), ...x]);
   }
   d1(`INSERT INTO plans (id, user_id, scope, period, text, done, start, mins, sort, created_at, updated_at) VALUES ${rows.map((x, i) => `('smk-pat-${tag}-${i}', '${uid}', 'day', 'D:${x[0]}', '${x[1]}', ${x[4]}, ${q(x[2])}, ${x[3] ?? "NULL"}, ${i}, ${t}, ${t})`).join(", ")}`);
+  // 이번 달 목표 하나 (관련된 일을 한 번도 안 함) · 수학 문제집 계획마다 타이머 실제 집중 60분 (90분 잡고)
+  const { isoWeekKey } = await import("../src/lib/plan-patterns.js");
+  d1(`INSERT INTO plans (id, user_id, scope, period, text, done, sort, created_at, updated_at) VALUES ('smk-pat-${tag}-g1', '${uid}', 'month', 'M:${D0.slice(0, 7)}', '포트폴리오 사이트 다듬기', 0, 0, ${t}, ${t}), ('smk-pat-${tag}-g2', '${uid}', 'week', '${isoWeekKey(D0)}', '스모크 러닝 매일', 0, 1, ${t}, ${t})`);
+  d1(`INSERT INTO logs (id, user_id, day, at, text, kind, mins, plan_id, created_at) VALUES ${rows.map((x, i) => [x, i]).filter(([x]) => x[1].startsWith("스모크 수학")).map(([x, i]) => `('smk-pat-${tag}-f${i}', '${uid}', '${x[0]}', '16:40', '집중', 'focus', 60, 'smk-pat-${tag}-${i}', ${t})`).join(", ")}`);
   try {
     r = await call("a", "GET", `/plans/patterns?day=${D0}&time=08:00&q=${encodeURIComponent("스모크 수학 공부 계획 짜줘")}`);
     const L = (r.data.lines || []).join("\n"), d0 = r.data.drafts?.[0], by = Object.fromEntries((d0?.items || []).map((x) => [x.text, x]));
     ok(r.status === 200 && r.data.days === 14 && /금요일마다[^\n]*스모크 러닝 07:00 30분/.test(L) && /시간대별 완료율: 아침 100% · 낮 50% · 밤 0%/.test(L) && /밀리고 있는 일:[^\n]*스모크 밀린 보고서/.test(L),
       `patterns: 14일 기록 → 요일 습관 · 시간대별 완료율 · 밀린 일 (${r.status} · ${r.data.days}일)`);
-    ok(d0?.day === D0 && by["스모크 수학 문제집"]?.start === "15:00" && by["스모크 수학 문제집"].mins === 90 && /금요일마다 · 2번 중 2번/.test(by["스모크 수학 문제집"].why) && !by["스모크 러닝"],
+    ok(d0?.day === D0 && by["스모크 수학 문제집"]?.start === "15:00" && by["스모크 수학 문제집"].mins === 60 && /금요일마다 · 2번 중 2번/.test(by["스모크 수학 문제집"].why) && !by["스모크 러닝"],
       `patterns: 오늘 초안 — 하던 일은 하던 시각에, 지난 시각(07:00 러닝)은 빼요 (${(d0?.items || []).map((x) => `${x.start} ${x.text}`).join(" | ")})`);
     ok(by["스모크 야식 일기"]?.start < "12:00" && by["스모크 야식 일기"].why === "밤엔 0%만 끝내서 아침에" && by["스모크 밀린 보고서"]?.start < "12:00" && /최근 7일 중 3일 밀림/.test(by["스모크 밀린 보고서"].why),
       `patterns: 못 끝내는 밤 일 · 밀린 일은 아침으로 (${by["스모크 야식 일기"]?.start} · ${by["스모크 밀린 보고서"]?.start})`);
     ok(r.data.drafts?.[1]?.day === TOM && r.data.drafts[1].items.some((x) => x.text === "스모크 러닝" && x.start === "07:00") && r.data.usual > 0, "patterns: 내일 초안은 하루 전체 · 평소 끝내는 양");
+    const goalIt = d0?.items.find((x) => x.kind === "goal"), math = by["스모크 수학 문제집"];
+    ok(r.data.goals?.length === 1 && r.data.goals[0].text === "포트폴리오 사이트 다듬기" && goalIt?.text === "포트폴리오 사이트 다듬기" && /이번 달 목표 「포트폴리오 사이트 다듬기」 · 최근 7일 0번/.test(goalIt.why),
+      `patterns: 아직 손 안 댄 목표만 초안에 (이번 주에 한 '러닝 매일'은 빼요) — ${JSON.stringify(r.data.goals)}`);
+    ok(math?.mins === 60 && math.was === 90 && /실제론 1시간/.test(math.why), `patterns: 타이머 실제 집중(60분)으로 길이 보정 (${math?.mins} · 원래 ${math?.was})`);
+    ok(r.data.week?.title === "이번 주" && r.data.week.days[0].day === D0 && r.data.week.days.at(-1).day === day(2) && /이번 주 남은 3일/.test(r.data.week.say) && r.data.week.days.filter((d) => d.items.some((x) => x.text === "스모크 밀린 보고서")).length === 1,
+      `patterns: 이번 주 초안 — 남은 날(금~일) 날마다 · 밀린 일은 첫날만 (${r.data.week?.days.map((d) => d.day).join(",")})`);
     ok(r.data.vecs?.have >= 4 && r.data.similar?.includes("스모크 수학 문제집"), `patterns: 이름 벡터를 만들고 요청과 비슷한 지난 일을 찾아요 (벡터 ${r.data.vecs?.have}/${r.data.vecs?.of} · ${r.data.similar})`);
     const vec = d1(`SELECT COUNT(*) AS n, MIN(LENGTH(vec)) AS len FROM plan_vecs WHERE user_id = '${uid}' AND key LIKE '스모크%'`)[0];
     ok(vec.n >= 4 && vec.len === 1368, `patterns: plan_vecs 에 1바이트 벡터로 저장 (${vec.n}줄 · ${vec.len}자)`);
@@ -1065,9 +1075,13 @@ await section("plan-patterns", async () => {
       `ai/plan: 조건 없는 요청 → 초안 그대로 · 항목마다 근거 (${r.status} · ${r.data.model} · ${r.data.plan?.items.length}개)`);
     r = await ask("내일 계획 짜줘"); ok(r.data.model === "내 패턴" && r.data.plan?.day === TOM && /내일 시간표를/.test(r.data.text), `ai/plan: '내일 계획' 은 내일 날짜로 (${r.data.plan?.day})`);
     r = await ask("평소대로 오늘 계획 짜 줘", { scope: "week" }); ok(r.data.model !== "내 패턴", "ai/plan: 주 계획에는 하루 초안을 쓰지 않아요");
+    r = await ask("이번 주 계획 짜 줘", { scope: "week" });
+    ok(r.status === 200 && r.data.model === "내 패턴" && r.data.plan?.title === "이번 주" && r.data.plan.days?.length === 3 && r.data.plan.days.every((d) => d.items.length && d.items.every((x) => x.why)), `ai/plan: '이번 주 계획 짜 줘' → 요일별 초안 그대로 (${r.data.plan?.days?.map((d) => d.day + ":" + d.items.length).join(" ")})`);
+    r = await ask("다음 주 계획 짜 줘", { scope: "week" });
+    ok(r.data.model === "내 패턴" && r.data.plan?.title === "다음 주" && r.data.plan.days?.[0]?.day === day(3) && r.data.plan.days.length === 7, `ai/plan: '다음 주 계획 짜 줘' → 다음 주 월~일 (${r.data.plan?.days?.[0]?.day} …)`);
     if (aiMock) { r = await ask("오늘은 수학 위주로 계획 짜줘"); ok(r.status === 200 && r.data.model !== "내 패턴" && r.data.basis?.days === 14, "ai/plan: 조건 있는 요청은 AI 로 (패턴은 근거로 같이 가요)"); }
   } finally {
-    d1(`DELETE FROM plans WHERE id LIKE 'smk-pat-${tag}-%'`); d1(`DELETE FROM plan_vecs WHERE user_id = '${uid}' AND key LIKE '스모크%'`);
+    d1(`DELETE FROM plans WHERE id LIKE 'smk-pat-${tag}-%'`); d1(`DELETE FROM logs WHERE id LIKE 'smk-pat-${tag}-%'`); d1(`DELETE FROM plan_vecs WHERE user_id = '${uid}' AND (key LIKE '스모크%' OR key = '포트폴리오 사이트 다듬기')`);
   }
 });
 
