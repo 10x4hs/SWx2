@@ -514,7 +514,7 @@ test("draftSayWeek: 이번 주 초안 설명", () => {
   const days = weekDays(TODAY), p = buildProfile(history(), { today: TODAY, targets: days, all: true });
   const need = goalNeeds(p, goals, { rows: history(), today: TODAY, links });
   const w = draftWeek(p, { days, today: TODAY, goals: need, takenOf: () => [] });
-  const t = draftSayWeek(p, w, { today: TODAY, next: false, goals: need });
+  const t = draftSayWeek(p, w, { today: TODAY, next: false, goals: need, days });
   assert.match(t, /^지난 28일 기록으로 이번 주 남은 3일\(12\/4~12\/6\) 시간표를 요일마다 하던 대로 짰어요\./);
   assert.match(t, /아직 손 안 댄 목표 「논문 2편 읽기」 · 「포트폴리오 사이트 만들기」도 넣었어요\./);
   assert.match(t, /하루 평균 \d/);
@@ -534,4 +534,42 @@ test("explain: 목표 항목의 근거", () => {
   const why = explain(p, { day: TODAY, goals: need });
   assert.equal(why("포트폴리오 사이트 만들기"), "이번 달 목표 「포트폴리오 사이트 만들기」 · 최근 7일 0번");
   assert.equal(why("논문 읽기"), "이번 주 목표 「논문 2편 읽기」 · 아직 0번");
+});
+
+// ---------- 2026-12-04 리뷰 고친 것 ----------
+test("goalNeeds 는 원래 길이를 주고, 실제 시간 보정은 draftDay 가 한 번만 (두 배 상한 · was 가 맞게)", () => {
+  const rows = withFocus(history(), "아침 러닝", () => 100); // 30분 잡고 실제 100분
+  const p = buildProfile(rows, { today: TODAY, targets: [TODAY, addDays(TODAY, 1)], all: true });
+  const need = goalNeeds(p, [{ id: "r", scope: "week", text: "아침 러닝 더 하기" }], { rows: rows.filter((r) => !(r.text.startsWith("아침 러닝") && r.day >= addDays(TODAY, -4))), today: TODAY, links: new Map([["r", ["아침 러닝"]]]) });
+  assert.equal(need[0].mins, 30, "보정 전 길이");
+  const it = draftDay(p, { day: addDays(TODAY, 1), extra: need }).find((x) => x.goal === "r");
+  assert.equal(it.mins, 60); assert.equal(it.was, 30);
+});
+
+test("draftDay: 목표와 같은 습관이 지난 시각이라 빠지면 목표는 남은 좋은 시간에 따로 놓아요", () => {
+  const p = buildProfile(history(), { today: TODAY, targets: [TODAY], all: true });
+  const need = [{ key: "아침 러닝", label: "아침 러닝 5km", mins: 30, kind: "goal", goal: "run", text: "러닝", scope: "week", why: "이번 주 목표 「러닝」 · 아직 0번" }];
+  const d = draftDay(p, { day: TODAY, nowMin: 13 * 60, extra: need });
+  const g = d.find((x) => x.goal === "run");
+  assert.ok(g && g.start >= "13:00", JSON.stringify(d.map((x) => `${x.start} ${x.key}`)));
+  assert.equal(g.why, "이번 주 목표 「러닝」 · 아직 0번");
+});
+
+test("draftWeek: 오늘 넣을 시간이 없으면 밀린 일은 다음 날로 넘어가요", () => {
+  const days = weekDays(TODAY), p = buildProfile(history(), { today: TODAY, targets: days, all: true });
+  const w = draftWeek(p, { days, today: TODAY, nowMin: 23 * 60 + 30, goals: [], takenOf: () => [] });
+  const where = w.filter((d) => d.items.some((x) => x.key === "논문 읽기")).map((d) => d.day);
+  assert.deepEqual(where, ["2026-12-05"]);
+});
+
+test("draftSayWeek: 요청한 날 수 · 범위로 말해요 (빈 날이 있어도)", () => {
+  const days = weekDays("2026-11-30"), p = buildProfile(history(), { today: "2026-11-30", targets: days, all: true });
+  const w = draftWeek(p, { days, today: "2026-11-30", goals: [], takenOf: (d) => (d === "2026-12-05" ? [] : []) }).filter((d) => d.day !== "2026-12-05");
+  assert.match(draftSayWeek(p, w, { today: "2026-11-30", days }), /이번 주\(11\/30~12\/6\) 시간표/);
+});
+
+test("goalNeeds: weekLabel 로 '다음 주 목표' 라고 말해요", () => {
+  const p = buildProfile(history(), { today: TODAY, targets: [TODAY], all: true });
+  const need = goalNeeds(p, [{ id: "n", scope: "week", text: "포트폴리오 다듬기" }], { rows: history(), today: "2026-12-07", weekLabel: "다음 주" });
+  assert.equal(need[0].why, "다음 주 목표 「포트폴리오 다듬기」 · 아직 0번");
 });

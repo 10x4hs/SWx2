@@ -152,7 +152,7 @@ export function mount(root, ctx, r) {
     const st = e.target.closest("[data-starter]"); if (st) return send(st.dataset.starter);
     const sc = e.target.closest("[data-scope]"); if (sc) { S.scope = sc.dataset.scope; if (S.heroAdded) { S.heroAdded = null; S.pat = null; loadPat(); /* 방금 넣은 걸 뺀 초안을 다시 받아요 */ } root.querySelectorAll("[data-scope]").forEach((b) => b.setAttribute("aria-selected", String(b === sc))); history.replaceState(null, "", "#/planner/" + S.scope); persist(); if (!S.msgs.length) draw(); return; }
     const ad = e.target.closest("[data-add]"); if (ad) return addPlan(ad.dataset.add === "hero" ? "hero" : +ad.dataset.add);
-    if (e.target.closest("#pl-new")) { if (S.busy) return; S.msgs = []; S.heroAdded = null; if (S.pat) S.pat = { ...S.pat, drafts: [] }; persist(); draw(); loadPat(); q.focus(); return; } // 새 대화: 옛 초안은 비우고 (이미 넣은 걸 또 넣지 않게) 그사이 넣은 계획을 뺀 초안을 다시 받아요
+    if (e.target.closest("#pl-new")) { if (S.busy) return; S.msgs = []; S.heroAdded = null; if (S.pat) S.pat = { ...S.pat, drafts: [], week: null, nextWeek: null }; persist(); draw(); loadPat(); q.focus(); return; } // 새 대화: 옛 초안은 비우고 (이미 넣은 걸 또 넣지 않게) 그사이 넣은 계획을 뺀 초안을 다시 받아요
   });
   $("#pl-form", root).addEventListener("submit", (e) => { e.preventDefault(); send(q.value); });
   q.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(q.value); } });

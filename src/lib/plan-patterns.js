@@ -317,7 +317,7 @@ const freeFrom = (busy, from, to, mins) => { for (let t = Math.ceil(from / 10) *
  * 그날 초안 — 그 요일마다 하던 일을 하던 시각에, '시각을 옮기면 좋은 일'과 밀린 일은 잘 끝내는 시간대의 빈 시각에.
  * day: p.weekdays 에 있는 날 · nowMin: 오늘이면 지금(분) — 지난 시각은 빼요 · taken: 그날 이미 있는 계획 [{ key, start(분)|null, mins }]
  * extra: 넣을 목표 항목 (goalNeeds) — 그날 할 일과 같은 일이면 그 줄의 근거를 목표로 바꾸고, 아니면 잘 끝내는 시간대에 놓아요
- * carry: false 면 요일 습관이 아닌 밀린 일은 넣지 않아요 (주간 초안의 둘째 날부터)
+ * carry: false 면 요일 습관이 아닌 밀린 일은 넣지 않아요 · Set 이면 그 key 만 (주간 초안에서 아직 못 넣은 밀린 일)
  * 길이: 타이머로 잰 실제 집중이 계획과 많이 다르면 실제에 맞춰요 (was = 원래 길이, 근거 끝에 "실제론 …")
  * → [{ key, label, start "HH:MM"|null, mins|null, kind: habit|shift|carry|goal, why, goal?, was? }]
  */
@@ -337,7 +337,8 @@ export function draftDay(p, { day, nowMin = null, taken = [], extra = [], carry:
     else if (a.start == null && ca) floating.push({ kind: "carry", why: whyCarry(ca), ...base, mins: Math.min(40, a.mins || 30) });
     else fixed.push({ kind: ca ? "carry" : "habit", why: ca ? whyCarry(ca) : whyHabit(w, a), ...base, start: toMin(a.start), mins: a.mins || (a.start ? 30 : null) });
   }
-  if (withCarry) for (const c of p.carry) if (!has.has(c.key) && !w.items.some((a) => a.key === c.key)) floating.push({ kind: "carry", why: whyCarry(c), key: c.key, label: c.label, ...asGoal(c.key), mins: Math.min(40, stat.get(c.key)?.mins || 30) });
+  const carryOk = (k) => withCarry === true || (withCarry instanceof Set && withCarry.has(k));
+  for (const c of p.carry) if (carryOk(c.key) && !has.has(c.key) && !w.items.some((a) => a.key === c.key)) floating.push({ kind: "carry", why: whyCarry(c), key: c.key, label: c.label, ...asGoal(c.key), mins: Math.min(40, stat.get(c.key)?.mins || 30) });
   for (const g of goalBy.values()) floating.push({ key: g.key, label: g.label, mins: g.mins, kind: "goal", why: g.why, goal: g.goal });
   for (const it of [...fixed, ...floating]) Object.assign(it, fitLen(stat.get(it.key), it.mins)); // 실제 집중 시간으로 길이 보정
 
@@ -352,16 +353,22 @@ export function draftDay(p, { day, nowMin = null, taken = [], extra = [], carry:
   // 옮기는 일 · 밀린 일: 완료율을 아는 시간대 가운데 절반 넘게 끝내는 곳만, 가장 잘 끝내는 곳부터. 하루를 여는 시각보다 이르게는 안 놓아요
   const lo = toMin(w.first) ?? toMin(p.rhythm?.first) ?? 7 * 60;
   const good = p.blocks.filter((b) => b.rate >= 0.5).sort((a, b) => b.rate - a.rate).map((b) => BLOCKS.find((x) => x[0] === b.name));
-  for (const it of floating) {
+  const place = (it) => {
     if (!good.length) { // 잘 끝내는 시간대를 모를 때 (시각 없이 쓰거나 어디서도 절반을 못 끝낼 때): 옮길 곳이 없어요 → 하던 시각 그대로, 시각이 없던 일은 시각 없이
       if (it.orig == null) out.push({ ...it, start: null });
       else if ((now == null || it.orig >= now) && !overlaps(busy, it.orig, it.orig + it.mins)) { busy.push([it.orig, it.orig + it.mins]); out.push({ ...it, ...it.back, start: it.orig }); }
-      continue;
+      return;
     }
     let s = null;
     for (const [, from, to] of good) { s = freeFrom(busy, Math.max(from, lo, now ?? 0), to, it.mins); if (s != null) break; }
-    if (s == null) continue; // 오늘은 남은 좋은 시간이 없어요 → 내일 초안에
+    if (s == null) return; // 오늘은 남은 좋은 시간이 없어요 → 내일 초안에
     busy.push([s, s + it.mins]); out.push({ ...it, start: s, ...(it.shift ? { why: whyShift(it.shift, s) } : {}) });
+  };
+  floating.forEach(place);
+  // 목표와 같은 일로 합쳤는데 그 줄이 빠졌으면 (지난 시각 · 빈 시간 없음) 목표만 따로 남은 좋은 시간에
+  for (const g of extra) {
+    if (has.has(g.key) || out.some((x) => x.goal === g.goal || x.key === g.key)) continue;
+    place({ key: g.key, label: g.label, kind: "goal", why: g.why, goal: g.goal, ...fitLen(stat.get(g.key), g.mins) });
   }
   return out.sort((a, b) => (a.start ?? 1e9) - (b.start ?? 1e9)).slice(0, 10).map(({ shift: _s, orig: _o, back: _b, ...x }) => ({ ...x, start: x.start == null ? null : toHM(x.start), ...(x.was ? { why: `${x.why} · 실제론 ${hm(x.mins)}` } : {}) }));
 }
@@ -443,9 +450,10 @@ const shortGoal = (t) => { const s = String(t || "").replace(/\s+/g, " ").trim()
 /**
  * 아직 손 안 댄 목표 — goals: 열린 이번 주 · 이번 달 목표 [{ id, scope: week|month, text }] · links: Map(목표 id → 관련된 일 key 들, 벡터 · 낱말로 찾은 것)
  * 이번 주 목표는 이번 주(월요일부터 오늘까지), 이번 달 목표는 최근 7일에 관련된 일을 한 번도 끝내지 않았고, 오늘 · 앞날에 잡아 둔 것도 없을 때만.
+ * weekLabel: 다음 주 초안에 넣을 다음 주 목표면 "다음 주" (today 는 다음 주 월요일로)
  * → [{ key, label, mins, kind: "goal", goal, text, scope, why }] (이번 주 목표 먼저 · 많아야 3개)
  */
-export function goalNeeds(p, goals, { rows = [], alias = null, today, links = new Map() } = {}) {
+export function goalNeeds(p, goals, { rows = [], alias = null, today, links = new Map(), weekLabel = "이번 주" } = {}) {
   const keyOf = (t) => { const k = actParts(t).key; return alias?.get(k) || k; };
   const rk = (rows || []).filter((r) => r && r.text).map((r) => ({ day: r.day, done: !!r.done, key: keyOf(r.text) }));
   const stat = new Map((p.all || p.acts).map((a) => [a.key, a])), mon = mondayOf(today), out = [];
@@ -455,34 +463,35 @@ export function goalNeeds(p, goals, { rows = [], alias = null, today, links = ne
     if (rk.some((r) => keys.has(r.key) && ((r.done && r.day >= from && r.day <= today) || (!r.done && r.day >= today)))) continue;
     const act = [...keys].map((k) => stat.get(k)).filter(Boolean).sort((a, b) => b.n - a.n)[0];
     out.push({
-      key: act?.key || own, label: act?.label || String(g.text).replace(/\s+/g, " ").trim().slice(0, 40), mins: fitLen(act, act?.mins || 60).mins, kind: "goal", goal: g.id, text: g.text, scope: g.scope,
-      why: g.scope === "week" ? `이번 주 목표 「${shortGoal(g.text)}」 · 아직 0번` : `이번 달 목표 「${shortGoal(g.text)}」 · 최근 7일 0번`,
+      key: act?.key || own, label: act?.label || String(g.text).replace(/\s+/g, " ").trim().slice(0, 40), mins: act?.mins || 60 /* 실제 시간 보정은 draftDay 가 한 번만 */, kind: "goal", goal: g.id, text: g.text, scope: g.scope,
+      why: g.scope === "week" ? `${weekLabel} 목표 「${shortGoal(g.text)}」 · 아직 0번` : `이번 달 목표 「${shortGoal(g.text)}」 · 최근 7일 0번`,
     });
   }
   return out.sort((a, b) => (a.scope === b.scope ? 0 : a.scope === "week" ? -1 : 1)).slice(0, 3);
 }
 /**
- * 주간 초안 — 날마다 draftDay: 그 요일에 하던 일 · 밀린 일은 첫날만 · 목표는 하루에 하나씩 (못 넣은 날은 다음 날로).
+ * 주간 초안 — 날마다 draftDay: 그 요일에 하던 일 · 밀린 일은 한 번만 (넣을 시간이 없던 날은 다음 날로) · 목표는 하루에 하나씩 (못 넣은 날은 다음 날로).
  * takenOf(day): 그날 이미 있는 계획 · nowMin: 오늘(days 에 today 가 있으면) 지금 → [{ day, items }] (빈 날은 빼요)
  */
 export function draftWeek(p, { days, today, nowMin = null, goals = [], takenOf = () => [] } = {}) {
-  const pending = [...goals], out = [];
-  days.forEach((day, i) => {
+  const pending = [...goals], carryLeft = new Set(p.carry.map((c) => c.key)), out = [];
+  days.forEach((day) => {
     const extra = pending.length ? [pending[0]] : [];
-    const items = draftDay(p, { day, nowMin: day === today ? nowMin : null, taken: takenOf(day) || [], extra, carry: i === 0 });
+    const items = draftDay(p, { day, nowMin: day === today ? nowMin : null, taken: takenOf(day) || [], extra, carry: new Set(carryLeft) });
     if (extra.length && items.some((x) => x.goal === extra[0].goal)) pending.shift();
+    for (const x of items) carryLeft.delete(x.key); // 넣은 밀린 일은 다음 날엔 빼고, 못 넣었으면 다음 날로
     if (items.length) out.push({ day, items });
   });
   return out;
 }
 /** 주간 초안을 그대로 답할 때의 설명 */
-export function draftSayWeek(p, w, { today, next = false, goals = [] } = {}) {
+export function draftSayWeek(p, w, { today, next = false, goals = [], days = null } = {}) {
   if (!w?.length) return "";
-  const range = `${md(w[0].day)}~${md(w[w.length - 1].day)}`;
-  const L = [`지난 ${p.span.days}일 기록으로 ${next ? `다음 주(${range})` : w.length === 7 ? `이번 주(${range})` : `이번 주 남은 ${w.length}일(${range})`} 시간표를 요일마다 하던 대로 짰어요.`];
+  const ds = days?.length ? days : w.map((d) => d.day), range = `${md(ds[0])}~${md(ds[ds.length - 1])}`; // 요청한 날들로 말해요 (초안이 빈 날이 있어도)
+  const L = [`지난 ${p.span.days}일 기록으로 ${next ? `다음 주(${range})` : ds.length === 7 ? `이번 주(${range})` : `이번 주 남은 ${ds.length}일(${range})`} 시간표를 요일마다 하던 대로 짰어요.`];
   const ids = new Set(w.flatMap((d) => d.items.map((x) => x.goal)).filter(Boolean)), gs = goals.filter((g) => ids.has(g.goal));
   if (gs.length) L.push(`아직 손 안 댄 목표 ${gs.map((g) => `「${shortGoal(g.text)}」`).join(" · ")}도 넣었어요.`);
-  const avg = w.reduce((t, d) => t + d.items.reduce((u, x) => u + (x.mins || 0), 0), 0) / w.length;
+  const avg = w.reduce((t, d) => t + d.items.reduce((u, x) => u + (x.mins || 0), 0), 0) / ds.length;
   if (avg) L.push(`하루 평균 ${hm(snap(avg, 10))}이에요.`);
   return L.join(" ");
 }

@@ -37,14 +37,17 @@ async function loadVecs(env, userId, keys) {
   return out;
 }
 
-/** 벡터가 없는 이름을 만들어 저장하고 (대표 표기도 정해요) have 에 덧붙여요. 돌려주는 값: 새로 만든 개수 */
-async function fillVecs(env, userId, missing, have) {
+/**
+ * 벡터가 없는 이름을 만들어 저장하고 (대표 표기도 정해요) have 에 덧붙여요. 돌려주는 값: 새로 만든 개수.
+ * solo: 목표 글처럼 내 일 이름이 아닌 key — 대표 표기도 되지 않고 다른 이름에 묶이지도 않아요 (목표가 닫힌 뒤에도 일 이름이 목표에 묶여 남지 않게)
+ */
+async function fillVecs(env, userId, missing, have, solo = new Set()) {
   const part = missing.slice(0, NEW_PER_CALL);
   if (!part.length || !env.AI) return 0;
   const { model, prep } = kindOf(env), data = await embed(env, part);
-  const canon = [...have].filter(([, v]) => !v.canon).map(([key, v]) => ({ key, vec: v.vec }));
+  const canon = [...have].filter(([k, v]) => !v.canon && !solo.has(k)).map(([key, v]) => ({ key, vec: v.vec }));
   const items = part.map((key, i) => ({ key, vec: prep(data[i]) })).filter((it) => it.vec);
-  const alias = aliasMap(items, MERGE_COS, canon), at = Date.now();
+  const alias = aliasMap(items.filter((it) => !solo.has(it.key)), MERGE_COS, canon), at = Date.now();
   const stmts = items.map((it) => env.DB.prepare("INSERT OR REPLACE INTO plan_vecs (user_id, key, vec, canon, model, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(userId, it.key, toB64(it.vec), alias.get(it.key) || null, model, at));
   if (stmts.length) await env.DB.batch(stmts);
   for (const it of items) have.set(it.key, { vec: it.vec, canon: alias.get(it.key) || null });
@@ -58,24 +61,26 @@ export async function planPatterns(env, user, { today = kstToday(), time = "", q
   const [live, snap, goalRes, focusRes] = await env.DB.batch([
     env.DB.prepare("SELECT id, period, text, start, mins, done FROM plans WHERE user_id = ? AND scope = 'day' AND period >= ? AND period <= ? ORDER BY period DESC LIMIT ?").bind(user.id, "D:" + from, "D:" + (last > tomorrow ? last : tomorrow), MAX_ROWS),
     env.DB.prepare("SELECT day, json_extract(data, '$.plans') AS plans FROM day_records WHERE user_id = ? AND day >= ? AND day < ? ORDER BY day DESC LIMIT ?").bind(user.id, from, today, WINDOW_DAYS + 1),
-    env.DB.prepare("SELECT id, scope, text FROM plans WHERE user_id = ? AND done = 0 AND ((scope = 'week' AND period = ?) OR (scope = 'month' AND period = ?)) ORDER BY scope DESC, sort, created_at LIMIT 12").bind(user.id, isoWeekKey(today), "M:" + today.slice(0, 7)),
+    env.DB.prepare("SELECT id, scope, period, text FROM plans WHERE user_id = ? AND done = 0 AND ((scope = 'week' AND period IN (?, ?)) OR (scope = 'month' AND period = ?)) ORDER BY scope DESC, sort, created_at LIMIT 16").bind(user.id, isoWeekKey(today), isoWeekKey(addDays(today, 7)), "M:" + today.slice(0, 7)),
     env.DB.prepare("SELECT plan_id, SUM(mins) AS m FROM logs WHERE user_id = ? AND kind = 'focus' AND plan_id IS NOT NULL AND day >= ? GROUP BY plan_id").bind(user.id, from),
   ]);
   const focus = new Map((focusRes.results || []).map((r) => [r.plan_id, r.m]));
   const snaps = (snap.results || []).map((r) => { try { return { day: r.day, plans: JSON.parse(r.plans || "null") }; } catch { return null; } });
   const rows = mergeHistory((live.results || []).map((r) => ({ day: r.period.slice(2), text: r.text, start: r.start, mins: r.mins, done: r.done, focus: focus.get(r.id) || null })), snaps, today);
-  const goals = (goalRes.results || []).filter((g) => g.text);
-  const goalKeys = goals.map((g) => actParts(g.text).key).filter(Boolean);
-  const keys = [...new Set([...collectActs(rows, { today }).slice(0, MAX_KEYS).map((a) => a.key), ...goalKeys])];
+  const allGoals = (goalRes.results || []).filter((g) => g.text), wkNow = isoWeekKey(today);
+  const goals = allGoals.filter((g) => g.scope === "month" || g.period === wkNow), nextGoals = next ? allGoals.filter((g) => g.scope === "week" && g.period !== wkNow) : [];
+  const actKeys = collectActs(rows, { today }).slice(0, MAX_KEYS).map((a) => a.key), actSet = new Set(actKeys);
+  const goalKeys = [...goals, ...nextGoals].map((g) => actParts(g.text).key).filter(Boolean), solo = new Set(goalKeys.filter((k) => !actSet.has(k)));
+  const keys = [...new Set([...actKeys, ...goalKeys])];
   if (!keys.length) return null;
 
   // 벡터: 있으면 읽고, 없는 이름은 조금씩 만들어요 (목표 글도 같은 표에). 여기서 틀어져도 패턴은 계속 만들어요
   let have = new Map(), made = 0;
   try {
     have = await loadVecs(env, user.id, keys);
-    made = await fillVecs(env, user.id, [...goalKeys.filter((k) => !have.has(k)), ...keys.filter((k) => !have.has(k) && !goalKeys.includes(k))], have);
+    made = await fillVecs(env, user.id, [...goalKeys.filter((k) => !have.has(k)), ...keys.filter((k) => !have.has(k) && !goalKeys.includes(k))], have, solo);
   } catch (e) { console.warn("plan patterns: vectors skipped —", e?.message || e); }
-  const alias = new Map([...have].filter(([, v]) => v.canon).map(([key, v]) => [key, v.canon]));
+  const alias = new Map([...have].filter(([k, v]) => v.canon && !solo.has(k) && !solo.has(v.canon)).map(([key, v]) => [key, v.canon]));
 
   const targets = [...new Set([today, tomorrow, ...thisWeek, ...nextWeek])];
   const p = buildProfile(rows, { today, targets, alias, all: true });
@@ -92,12 +97,15 @@ export async function planPatterns(env, user, { today = kstToday(), time = "", q
 
   // 목표 ↔ 내 일: 목표 글 벡터와 가까운 이름 + 이름이 목표 글에 통째로 들어 있거나 그 반대인 것 ("스모크 러닝 매일" ⊃ "스모크 러닝").
   //   낱말 하나만 겹치는 건 안 쳐요 — "영어 회화" 목표를 "영어 단어"로 채웠다고 보지 않게
-  const links = new Map(goals.map((g) => {
+  const links = new Map([...goals, ...nextGoals].map((g) => {
     const gk = actParts(g.text).key, gv = have.get(gk)?.vec, near = gv ? nearest(gv, items, 3, GOAL_COS).map((h) => h.item.key) : [];
     const lex = gk.length >= 2 ? items.filter((it) => it.key.length >= 2 && (it.key.includes(gk) || gk.includes(it.key))).slice(0, 3).map((it) => it.key) : [];
     return [g.id, [...new Set([...near, ...lex])]];
   }));
   const needs = goalNeeds(p, goals, { rows, alias, today, links });
+  // 다음 주 초안: 다음 주 목표 + (다음 주가 아직 이번 달이면) 이번 달 목표 — 이번 주 목표는 이번 주 일이라 넣지 않아요
+  const nextMon = nextWeek[0] || null;
+  const needsNext = nextMon ? [...goalNeeds(p, nextGoals, { rows, alias, today: nextMon, links, weekLabel: "다음 주" }), ...(nextMon.slice(0, 7) === today.slice(0, 7) ? needs.filter((n) => n.scope === "month") : [])].slice(0, 3) : [];
 
   // 초안: 오늘(지금 뒤) · 내일 · 이번 주 남은 날 · (요청하면) 다음 주 — 이미 있는 계획은 빼고 그 시간을 피해요
   const takenOf = (day) => rows.filter((r) => r.day === day).map((r) => { const k = actParts(r.text).key; return { key: alias.get(k) || k, start: toMin(r.start), mins: r.mins }; });
@@ -105,14 +113,14 @@ export async function planPatterns(env, user, { today = kstToday(), time = "", q
   // 오늘 · 내일 초안은 저마다 따로 고르는 안이라, 둘 다 밀린 일과 가장 급한 목표 하나를 넣어요 (주간 초안은 날마다 나눠요)
   const dayDrafts = scope === "month" ? [] : [today, tomorrow].map((day) => ({ day, items: draftDay(p, { day, nowMin: day === today ? nowMin : null, taken: takenOf(day), extra: needs.slice(0, 1) }) }))
     .filter((d) => d.items.length).map((d) => ({ ...out(d), say: draftSay(p, d.items, { day: d.day, today }) }));
-  const week = (days, isNext) => { const w = draftWeek(p, { days, today, nowMin, goals: needs, takenOf }); return w.length ? { title: isNext ? "다음 주" : "이번 주", say: draftSayWeek(p, w, { today, next: isNext, goals: needs }), days: w.map(out) } : null; };
+  const week = (days, isNext) => { const gs = isNext ? needsNext : needs, w = draftWeek(p, { days, today, nowMin, goals: gs, takenOf }); return w.length ? { title: isNext ? "다음 주" : "이번 주", say: draftSayWeek(p, w, { today, next: isNext, goals: gs, days }), days: w.map(out) } : null; };
 
   const text = profileText(p, { similar, scope, max: 900, weekdayLines: !dayDrafts.length, fit: false, goals: needs });
   const lines = profileText(p, { similar, scope, max: 1500, goals: needs }).split("\n").slice(1).map((l) => l.replace(/^· /, ""));
   return {
     days: p.span.days, text, lines, drafts: dayDrafts, week: scope === "month" ? null : week(thisWeek, false), nextWeek: nextWeek.length ? week(nextWeek, true) : null,
     goals: needs.map((g) => ({ text: g.text, scope: g.scope, label: g.label })), usual: p.load.done >= 30 ? Math.round(p.load.done / 10) * 10 : null, similar: similar.map((s) => s.item.label), // usual: 평소 하루에 끝내는 양(분)
-    why: (day) => explain(p, { day, similar, goals: needs }), vecs: { have: have.size, made, of: keys.length },
+    why: (day) => explain(p, { day, similar, goals: nextMon && day >= nextMon ? needsNext : needs }), vecs: { have: have.size, made, of: keys.length },
   };
 }
 
