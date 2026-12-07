@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const ROOT = process.env.DESIGN_ROOT ? new URL("file://" + process.env.DESIGN_ROOT.replace(/\/?$/, "/")) : new URL("../public/", import.meta.url); // DESIGN_ROOT = another checkout, to prove the check
-const SHARED = ["styles.css", ...["pwa", "books", "customize", "blocks", "db", "video-note", "theme", "island", "board", "actions"].map((n) => `css/${n}.css`)];
+const SHARED = ["styles.css", ...["pwa", "books", "customize", "blocks", "db", "video-note", "theme", "island", "board", "actions", "phone"].map((n) => `css/${n}.css`)];
 const tokens = fs.readFileSync(new URL("css/tokens.css", ROOT), "utf8");
 const STEPS = Object.fromEntries([...tokens.matchAll(/(--fs-[a-z0-9]+):\s*([\d.]+)px/g)].map((m) => [m[1], +m[2]]));
 

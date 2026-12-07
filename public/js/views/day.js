@@ -105,6 +105,17 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
   const scroller = () => $("#dp-scroll", el); // 계획표만 따로 스크롤되는 칸
   const phone = () => matchMedia("(max-width: 720px)").matches;
 
+  // 폰(≤860px, css/phone.css)에서만 보이는 요약 카드 · 요일 줄 — 컴퓨터에서는 숨어 있어요
+  function phWeek() {
+    const mon = addDays(date, -((date.getDay() + 6) % 7));
+    return [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = addDays(mon, i), k = ymd(d); return `<a href="#/calendar/${k}"${k === day ? ' aria-current="date"' : ""}${k === tk ? ' class="today"' : ""} aria-label="${d.getMonth() + 1}월 ${d.getDate()}일 ${"월화수목금토일"[i]}요일"><small>${"월화수목금토일"[i]}</small><span>${d.getDate()}</span></a>`; }).join("");
+  }
+  function drawPhSum(timed) {
+    const box = $("#ph-sum", el); if (!box) return;
+    const n = timed.length, d = timed.filter((p) => p.done).length, left = timed.filter((p) => !p.done && !p.missed).reduce((a, p) => a + (p.mins || 0), 0);
+    box.hidden = !n;
+    box.innerHTML = n ? `<div class="ph-nums"><b class="ph-big"><span>${d}</span><small>/ ${n}</small></b><span class="ph-left"><b>${left ? hm(left) : "다 했어요"}</b>${left ? "남았어요" : ""}</span></div>${n <= 12 ? `<div class="ph-seg" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i < d ? ' class="on"' : ""}></i>`).join("")}</div>` : `<div class="ph-bar" aria-hidden="true"><i style="width:${Math.round((d / n) * 100)}%"></i></div>`}` : "";
+  }
   el.innerHTML = `
     <header class="cd-head">
       <div>
@@ -123,6 +134,8 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
         <nav class="seg sm dp-zoom" aria-label="크게 보기"><a href="#/calendar/m/${day.slice(0, 7)}">월</a><a href="#/calendar/year/diary/${day.slice(0, 4)}">연</a></nav>
       </div>
     </header>
+    <section class="ph-sum glass-shine" id="ph-sum" aria-label="오늘 끝낸 만큼" hidden></section>
+    <nav class="ph-week" aria-label="이번 주">${phWeek()}</nav>
     <div id="dp-aic"></div>
     <div class="dp-ai-score" id="dp-ai-score" hidden></div>
     ${future ? `<p class="dp-note">앞으로 올 날이에요. 시간표를 미리 적어 두면 그날 홈 차트에 그대로 나와요.</p>` : ""}
@@ -370,6 +383,7 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
     drawSelBar();
     if (!S.editSlot) queueMicrotask(flush); // 창이 닫혔으면 미뤄 둔 다시 불러오기 · 다시 그리기
     $("#dp-tt-sum", el).textContent = timed.length ? `${timed.length}개 · ${hm(timed.reduce((a, p) => a + (p.mins || 0), 0))}` : "";
+    drawPhSum(timed);
   }
 
   // 시간이 없는 하루 계획 = 그날 꼭 할 것

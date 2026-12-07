@@ -9,6 +9,7 @@ import { isHidden, hidePage } from "./hidden-pages.js";
 import { isOpen, NAV_FEATURE } from "./features.js";
 import { navHref, onDockClick } from "./dock-memory.js";
 import { initFolders, openSet, setOpen, fromDrop, folderItems, folderPick, folderMenu } from "./dock-folders.js";
+import { splitPhoneDock, PHONE_SLOTS, PHONE_Q } from "./phone-dock.js";
 import { initDockMore, moreTile } from "./dock-more.js";
 import { isOffDock, KEEP } from "./dock-apps.js";
 
@@ -23,7 +24,8 @@ export function initDock(deps) {
   window.addEventListener("trio:changed", (e) => { if (e.detail?.kind === "room") refreshUnread(); });
   window.addEventListener("room-live", (e) => { if (e.detail?.from !== ctx.me?.id) refreshUnread(); }); // 새 메시지 → 배지 바로
   window.addEventListener("trio:changed", (e) => { if (e.detail?.kind === "pages") loadDockPages(); });
-  window.addEventListener("trio:prefs", (e) => { if (e.detail?.keys?.includes("dock_hidden")) drawDock(); }); // Dock 에 보일 앱 (dock-apps.js) — 설정 · 더보기 · 다른 기기
+  window.addEventListener("trio:prefs", (e) => { if (e.detail?.keys?.includes("dock_hidden")) drawDock(); });
+  matchMedia(PHONE_Q).addEventListener?.("change", () => drawDock()); // 폰 ↔ 컴퓨터 폭이 바뀌면 앞 5칸 나누기를 다시 // Dock 에 보일 앱 (dock-apps.js) — 설정 · 더보기 · 다른 기기
   document.addEventListener("contextmenu", (e) => { const a = e.target.closest("[data-page]"); if (a) pageMenu(e, a.dataset.page); const f = e.target.closest?.(".dock-fold-btn"); if (f) folderMenu(e, f.closest("[data-folder]").dataset.folder); });
   document.addEventListener("click", (e) => { const f = e.target.closest?.(".dock-fold-btn"); if (f) toggleFolder(f.closest("[data-folder]")); }); // 폴더: 누르면 펼치고 · 다시 누르면 접어요
   document.addEventListener("click", (e) => { const a = e.target.closest?.("a.rail-btn[data-nav]"); if (a) onDockClick(a); }, true); // 보던 곳으로 가는 길이면 스크롤도 같이
@@ -72,7 +74,13 @@ export function drawDock() {
   const live = navLive(), canOpen = (n) => isOpen(ctx, NAV_FEATURE[n.key]), off = live.filter((n) => canOpen(n) && isOffDock(n.key));
   // 뺀 앱은 순서 · 폴더를 입히기 전에 걸러요 (숨긴 페이지처럼) — 폴더 안에 있었으면 그 폴더에서만 안 보이고, 다시 두면 그 폴더로
   const entries = [...live.filter((n) => canOpen(n) && !off.includes(n)).map((n) => ({ key: "nav:" + n.key, html: navItem(n) })), ...dockPages.filter((p) => p.place !== "study" && !isHidden(p)).map((p) => ({ key: "page:" + p.id, html: pageItem(p) }))];
-  el.innerHTML = sortByOrder(withFolders(entries), ctx.me.dock_order).map((x) => x.html).join("") + moreTile(off, live.filter((n) => !canOpen(n)), cur.nav);
+  // 폰: 앞 5칸만 선반에 — 나머지 칸은 .ph-over 로 숨기고 '더보기' 격자로 (phone-dock.js). 컴퓨터는 그대로 모두
+  const items = sortByOrder(withFolders(entries), ctx.me.dock_order), phone = matchMedia(PHONE_Q).matches;
+  const { over } = phone ? splitPhoneDock(items.map((x) => x.key)) : { over: [] };
+  el.innerHTML = items.map((x) => x.html).join("") + moreTile(off, live.filter((n) => !canOpen(n)), cur.nav, over.length);
+  $$(":scope > [data-dock]", el).forEach((x, i) => x.classList.toggle("ph-over", phone && i >= PHONE_SLOTS));
+  const nv = CSS.escape(cur.nav || ""), mb = $("#dock-more-btn");
+  if (mb && el.querySelector(`:scope > .ph-over [data-nav="${nv}"], :scope > .ph-over[data-nav="${nv}"]`)) mb.setAttribute("aria-current", "page"); // 지금 앱이 더보기 쪽이면 타일에 점
   $$("[data-nav]", el).forEach((a) => { if (a.dataset.nav === cur.nav) a.setAttribute("aria-current", "page"); });
   // 폴더 타일: 안 아이콘 4개까지 작게 (2x2). 접혀 있을 때 지금 화면이 안에 있으면 타일에 점 (CSS :has 라 화면을 옮겨도 따라가요)
   $$("[data-folder]", el).forEach((f) => {

@@ -48,6 +48,7 @@ import { lazyE2E } from "./e2e-lazy.mjs";
 import { homesE2E } from "./e2e-homes.mjs";
 import { plannerE2E } from "./e2e-planner.mjs";
 import { routinesE2E } from "./e2e-routines.mjs";
+import { phoneGlassE2E } from "./e2e-phone-glass.mjs";
 import { portraitE2E } from "./e2e-portrait.mjs";
 import { section, count, aiMock, writeSummary } from "./lib/sections.mjs";
 
@@ -190,7 +191,10 @@ try {
       await go("#/", 2200);
       const order = () => p.evaluate(() => [...document.querySelectorAll("#dock-list > [data-dock]")].map((x) => x.dataset.dock));
       const mid = async (k) => { const bb = await p.locator(`#dock-list > [data-dock="${k}"]`).boundingBox(); return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 }; };
-      const first = (await order())[0], from = await mid("nav:room"), to = await mid(first), vert = Math.abs(to.y - from.y) > Math.abs(to.x - from.x);
+      // 폰(2026-12-07)은 선반에 앞 5칸만 보여요 — 보이는 5번째 칸을 맨 앞으로 끌어요 (대화는 더보기로 밀려 있을 수 있어요)
+      const shelf = await p.evaluate(() => [...document.querySelectorAll("#dock-list > [data-dock]:not(.ph-over)")].map((x) => x.dataset.dock));
+      const pick = w < 861 ? shelf[shelf.length - 1] : "nav:room";
+      const first = (await order())[0], from = await mid(pick), to = await mid(first), vert = Math.abs(to.y - from.y) > Math.abs(to.x - from.x);
       await p.mouse.move(from.x, from.y); await p.mouse.down();
       await p.mouse.move(from.x + (vert ? 0 : -8), from.y + (vert ? -8 : 0), { steps: 3 });
       await p.mouse.move(to.x - (vert ? 0 : 8), to.y - (vert ? 8 : 0), { steps: 12 });
@@ -201,7 +205,7 @@ try {
       const savedOrder = (await (await ctx.request.get(BASE + "/api/me")).json()).user.dock_order;
       await p.reload(); await sleep(2200);
       const after = (await order())[0];
-      ok(moved === "nav:room" && savedOrder[0] === "nav:room" && after === "nav:room" && stayed === "#/" && lifted && landed, `${tv} · Dock 순서 — 빠져나와 끌기 ${lifted} · 착지 ${landed} · 끌어서 맨 앞: ${moved} · 저장 ${savedOrder[0]} · 새로고침 ${after} · 링크 안 열림 ${stayed === "#/"}`);
+      ok(moved === pick && savedOrder[0] === pick && after === pick && stayed === "#/" && lifted && landed, `${tv} · Dock 순서 — 빠져나와 끌기 ${lifted} · 착지 ${landed} · 끌어서 맨 앞: ${moved} · 저장 ${savedOrder[0]} · 새로고침 ${after} · 링크 안 열림 ${stayed === "#/"}`);
       await ctx.request.patch(BASE + "/api/me", { headers: H, data: { dock_order: null } });
     } catch (e) { ok(false, `${tv} · Dock 순서 — ${String(e.message).split("\n")[0]}`); }
 
@@ -321,12 +325,13 @@ try {
     // ---------- ⑧-4 작은 화면(14인치 · 높이 640) + 자동 숨김: 앱 줄만 스크롤 · 타이머 · 프로필은 화면 안 · 스크롤바 / 집중 타이머 '직접' 시간 ----------
     await sec("dock-scroll", async () => {
     try {
-      if (w < 861) { // 폰: 검색 · 타이머 · 프로필은 늘 화면 안, 앱 줄만 옆으로 넘겨요
+      if (w < 861) { // 폰 (2026-12-07 모던 글래스): Dock 은 앱 5칸 + 더보기 + 프로필 — 검색 · 타이머는 더보기 창 안으로 옮겼어요 (css/phone.css · dock-more.js)
         await go("#/", 1800);
-        const m = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), n = document.querySelector(".rail.dock .rail-nav"); const inV = (b) => b.left >= 0 && b.right <= innerWidth; return { s: inV(r("#open-palette")), t: inV(r("#timer-btn")), me: inV(r("#me-row")), scrolls: n.scrollWidth > n.clientWidth, page: document.documentElement.scrollWidth <= innerWidth }; });
-        const nl = await p.locator(".rail.dock .rail-nav").evaluate((n) => { n.scrollLeft = 9999; return n.scrollLeft; });
-        await p.evaluate(() => { document.querySelector(".rail.dock .rail-nav").scrollLeft = 0; });
-        ok(m.s && m.t && m.me && m.page && (!m.scrolls || nl > 0), `${tv} · Dock — 검색 ${m.s} · 타이머 ${m.t} · 프로필 ${m.me} 화면 안 · 앱 줄 넘김 ${m.scrolls ? nl : "필요 없음"} · 가로 넘침 없음 ${m.page}`);
+        const m = await p.evaluate(() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(); const inV = (b) => !!b && b.width > 0 && b.left >= 0 && b.right <= innerWidth; const all = document.querySelectorAll("#dock-list > [data-dock]").length; return { more: inV(r("#dock-more-btn")), me: inV(r("#me-row")), page: document.documentElement.scrollWidth <= innerWidth + 1, over: document.querySelectorAll("#dock-list > .ph-over").length, want: Math.max(0, all - 5) }; });
+        await p.click("#dock-more-btn"); await p.waitForSelector("#dock-more-pop [data-act]", { timeout: 3000 }).catch(() => {});
+        const acts = await p.evaluate(() => [...document.querySelectorAll("#dock-more-pop [data-act]")].map((b) => b.dataset.act).join(","));
+        await p.keyboard.press("Escape");
+        ok(m.more && m.me && m.page && m.over === m.want && acts === "search,timer", `${tv} · Dock — 더보기 ${m.more} · 프로필 ${m.me} 화면 안 · 밀린 칸 ${m.over}/${m.want} · 더보기 안 ${acts} · 가로 넘침 없음 ${m.page}`);
         return;
       }
       await p.setViewportSize({ width: 1300, height: 560 });
@@ -389,9 +394,9 @@ try {
       // 기능이 열린 사람(이 검사의 기본 계정): 열린 앱은 모두 Dock 에, 잠긴 것만(--features=all 에 psy 는 없어요) 타일 뒤로 · 다 열렸으면 타일 없음
       await go("#/", 1800);
       const NAVF = { study: "study", news: "news", biz: "biz", dev: "dev", cim: "cim", psy: "psy" }, open = (await (await ctx.request.get(BASE + "/api/features", { headers: H })).json()).open || [];
-      const mine = await p.evaluate(() => ({ navs: [...document.querySelectorAll("#dock-list [data-nav]")].map((a) => a.dataset.nav), tile: document.querySelectorAll("#dock-more-btn").length }));
+      const mine = await p.evaluate(() => ({ navs: [...document.querySelectorAll("#dock-list [data-nav]")].map((a) => a.dataset.nav), tile: document.querySelectorAll("#dock-more-btn").length, slots: document.querySelectorAll("#dock-list > [data-dock]").length }));
       const shut = Object.keys(NAVF).filter((k) => !open.includes(NAVF[k]));
-      const fullTile = Object.keys(NAVF).every((k) => mine.navs.includes(k) === !shut.includes(k)) && mine.tile === (shut.length ? 1 : 0);
+      const fullTile = Object.keys(NAVF).every((k) => mine.navs.includes(k) === !shut.includes(k)) && mine.tile === (shut.length || (w < 861 && mine.slots > 5) ? 1 : 0); // 폰은 앞 5칸이 넘으면 밀린 앱 때문에도 더보기가 있어요 (2026-12-07)
       ok(noLocked && dock.tiles === 1 && listed && /기다리는/.test(waiting) && pending && closed && sameName && korean(meTxt) && korean(cmTxt) && fullTile,
         `${tv} · Dock 더보기 — 잠긴 앱 Dock 밖 ${noLocked} (${dock.navs.join(",")}) · 타일 ${dock.tiles} · 창 ${pop?.rows.length}줄 + 뺀 앱 "${pop?.off}" ${listed} · 신청 → "${waiting}" 서버 ${pending} · Esc 초점 ${closed} · 이름 ${planT.join("=")} ${roomT.join("=")} · 프로필 "${meTxt}" · 우클릭 "${cmTxt}" · 열린 사람 Dock ${fullTile} (잠김 ${shut.join(",") || "없음"} · 타일 ${mine.tile})`);
     } catch (e) { ok(false, `${tv} · Dock 더보기 — ${String(e.message).split("\n")[0]}`); }
@@ -884,6 +889,11 @@ try {
     await sec("routines", async () => {
     errs = [];
     await routinesE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
+    });
+    // ---------- ㉟ 폰 모던 글래스 (2026-12-07, scripts/e2e-phone-glass.mjs) — Dock 5칸 + 더보기 격자 · 시간표 요약 카드 · 글자 일곱 단계 · 컴퓨터는 그대로 ----------
+    await sec("phone-glass", async () => {
+    errs = [];
+    await phoneGlassE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
     });
     // ---------- ㉛ 입장 화면 리퀴드 글래스 (2026-11-20, js/liquid-glass.js) — Chromium 에선 굴절 필터가 켜지고 변위 지도가 알약 크기, 반사광이 손가락을 따라가요 · 프리즘 띠 없음 ----------
     if (tv === "컴퓨터") await sec("gate-glass", async () => {
