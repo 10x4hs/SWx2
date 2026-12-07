@@ -6,7 +6,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const STEPS = [11, 13, 15, 17, 22, 30, 48];
 
 export async function phoneGlassE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs }) {
-  const D = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), made = [];
+  const D = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), made = [], bad4 = [];
+  const on4 = (r) => { if (r.status() >= 400 && r.url().startsWith(BASE)) bad4.push(`${r.status()} ${r.request().method()} ${r.url().slice(BASE.length)}`); }; // 콘솔 '400' 오류가 어느 요청인지 같이 적어요
+  p.on("response", on4);
   const plan = (await (await ctx.request.post(BASE + "/api/plans", { headers: H, data: { scope: "day", period: "D:" + D, text: "글래스 검사", start: "10:00", mins: 60 } })).json()).plan; made.push(plan.id);
   try {
     if (w >= 861) {
@@ -86,8 +88,9 @@ export async function phoneGlassE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs })
       }, STEPS);
       if (off.length) bad.push(`${h}: ${off.slice(0, 4).join(" | ")}`);
     }
-    ok(!bad.length && !getErrs().length, `${tv} · 폰 글자는 일곱 단계 크기만 써요${bad.length ? " — " + bad.join(" ; ") : ""}${getErrs().length ? " — 오류 " + getErrs()[0] : ""}`);
+    ok(!bad.length && !getErrs().length, `${tv} · 폰 글자는 일곱 단계 크기만 써요${bad.length ? " — " + bad.join(" ; ") : ""}${getErrs().length ? " — 오류 " + getErrs()[0] + " · " + bad4.join(" | ") : ""}`);
   } finally {
+    p.off("response", on4);
     for (const id of made) await ctx.request.delete(BASE + "/api/plans/" + id, { headers: H }).catch(() => {});
   }
 }
