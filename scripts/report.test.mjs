@@ -16,7 +16,8 @@ test("주차에서 월요일부터 일요일까지 날짜를 구해요", () => {
   assert.equal(y.days[0], "2025-12-29"); assert.equal(y.prev, "2025-W52"); assert.equal(y.label, "12월 29일 – 1월 4일"); assert.equal(y.month, "M:2026-01");
   assert.equal(weekInfo("2026-W53").days[0], "2026-12-28", "2026 은 53주까지 (1월 1일이 목요일)"); assert.equal(weekInfo("2027-W53"), null, "2027 은 52주까지");
   assert.equal(weekInfo("2020-W53").days[0], "2020-12-28");
-  for (const bad of ["", null, "2026-50", "2026-W00", "2026-W54", "x2026-W50"]) assert.equal(weekInfo(bad), null, String(bad));
+  for (const bad of ["", null, undefined, "2026-50", "2026-W00", "2026-W54", "2026-W99", "x2026-W50", "2026-W50x", "W:2026-W5", "w:2026-W50"]) assert.equal(weekInfo(bad), null, String(bad));
+  assert.equal(weekInfo("2026-W52").days[6], "2026-12-27"); assert.equal(weekInfo("2026-W52").next, "2026-W53");
   assert.equal(isoWeekOf("2026-12-08"), "2026-W50"); assert.equal(isoWeekOf("2027-01-01"), "2026-W53"); assert.equal(isoWeekOf("2026-12-28"), "2026-W53"); assert.equal(isoWeekOf("2026-01-01"), "2026-W01");
 });
 
@@ -165,4 +166,17 @@ test("분야 규칙 표", () => {
     기타: ["bread", "coder", "workshop", "runner", "studio", "Planning the Future", "프로필"],
   };
   for (const [cat, list] of Object.entries(T)) for (const t of list) assert.equal(catOf(t), cat, `"${t}"`);
+});
+
+import { INPUT as EDGE } from "./fixtures/report-week-edge.mjs";
+test("가장자리 한 주의 마크다운이 정답 파일과 같아요", () => {
+  const r = buildReport(EDGE);
+  assert.equal(toMarkdown(r), readFileSync(new URL("./fixtures/report-week-edge.md", import.meta.url), "utf8"));
+  assert.deepEqual(r.totals, { n: 9, all: 9, done: 4, missed: 2, rate: 44, planMin: 345, doneMin: 150, focusMin: 0, prevRate: 100, prevDoneMin: 60, loose: 0 });
+  assert.equal(r.past, true); assert.equal(r.hasFocus, false); assert.deepEqual(r.upcoming, { n: 1, min: 30 });
+  assert.deepEqual(r.board.map((c) => [c.id, c.name, c.count, c.top.map((x) => [x.text, x.late])]), [["todo", "할 일", 2, [["상태 없음", false], ["모르는 칸", false]]], ["done", "끝냄", 2, [["끝 표시만", false], ["마감 지난 끝", false]]]]);
+  assert.deepEqual(r.routines.map((x) => [x.week, Object.values(x.per).join(",")]), [["0/1", "off,off,miss,off,off,off,off"], ["0/0", "off,off,off,off,off,off,off"]]);
+  assert.deepEqual(r.days[0].rows.map((x) => [x.text, x.mins, x.res, x.cat]), [["첫 줄\n둘째 줄", 30, "ok", "Vertas"], ["", 45, "miss", "기타"], ["길이 이상", 30, "no", "기타"], ["잠 자기", 60, "ok", "잠"]]);
+  assert.equal(r.days[0].rows[3].end, "00:30", "자정 넘김");
+  assert.deepEqual(r.facts.map((f) => f[0]), ["가장 잘 끝낸 시간대", "가장 밀린 날", "가장 길게 한 일 (잠 빼고)", "자주 못한 일", "지난주와 비교"]);
 });

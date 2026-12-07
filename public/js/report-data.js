@@ -15,8 +15,7 @@ const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 export function weekInfo(w) {
   const m = /^(?:W:)?(\d{4})-W(\d{2})$/.exec(String(w || ""));
   if (!m) return null;
-  const y = +m[1], n = +m[2];
-  if (n < 1 || n > 53) return null;
+  const y = +m[1], n = +m[2]; // 범위(1–53 · 그해에 W53 이 있나)는 아래 되돌려 맞춰 보기가 함께 걸러요
   const jan4 = Date.UTC(y, 0, 4), mon1 = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * DAY, mon = mon1 + (n - 1) * 7 * DAY;
   if (isoWeekOf(ymd(mon)) !== `${y}-W${pad(n)}`) return null; // 53주가 없는 해의 W53
   const days = Array.from({ length: 7 }, (_, i) => ymd(mon + i * DAY));
@@ -24,7 +23,7 @@ export function weekInfo(w) {
 }
 /** 날짜 "2026-12-08" → ISO 주차 "2026-W50" */
 export function isoWeekOf(day) {
-  const t = Date.parse(day + "T00:00:00Z"), dow = (new Date(t).getUTCDay() + 6) % 7, thu = t + (3 - dow) * DAY, y = new Date(thu).getUTCFullYear();
+  const t = Date.parse(day), dow = (new Date(t).getUTCDay() + 6) % 7, thu = t + (3 - dow) * DAY, y = new Date(thu).getUTCFullYear();
   return `${y}-W${pad(1 + Math.floor((thu - Date.UTC(y, 0, 1)) / (7 * DAY)))}`;
 }
 
@@ -109,7 +108,7 @@ export function buildReport({ week, plans = [], prevPlans = [], weekGoals = [], 
   const routineRows = routines.map((r) => {
     const per = {};
     for (const d of week.days) {
-      const dow = (new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7; // 0 = 월
+      const dow = (new Date(d).getUTCDay() + 6) % 7; // 0 = 월 (YYYY-MM-DD 는 UTC 로 읽혀요)
       const inst = plans.find((p) => p.ref === `routine:${r.id}:${d}`);
       const res = inst && resultOf(inst, d, now);
       per[dow] = !inst ? (r.days?.includes((dow + 1) % 7) ? "none" : "off") : res === "ok" ? "ok" : res === "future" ? "future" : "miss"; // 하루 표와 같은 판정 (지났는데 안 함 = 못함)
@@ -197,6 +196,6 @@ export function toMarkdown(r, { who = "" } = {}) {
     for (const c of r.cats) L.push(`| ${cell(c.name)} | ${hm(c.min)} | ${Math.round((c.min / tot) * 100)}% | ${c.prevMin ? hm(c.prevMin) : "–"} |`);
     L.push("");
   }
-  if (r.facts.length) L.push("## 눈에 띈 것", "", ...r.facts.map(([k, b, s]) => `- ${k}: **${b}** — ${s}`), "");
+  if (r.facts.length) L.push("## 눈에 띈 것", "", ...r.facts.map(([k, b, s]) => `- ${k}: **${cell(b)}** — ${cell(s)}`), ""); // 이름 속 줄바꿈이 목록을 깨지 않게
   return L.join("\n");
 }
