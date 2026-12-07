@@ -34,7 +34,9 @@ export async function islandE2E({ p, go, ok, tv, w, getErrs, shots = null }) {
     step = "Dock ⏱";
     await go("#/notes", 2500);
     const s0 = await st();
-    await p.click("#timer-btn"); await sleep(450);
+    if (w < 861) { await p.click("#dock-more-btn"); await p.click('#dock-more-pop [data-act="timer"]'); } // 폰: 타이머는 더보기 안 (2026-12-07 css/phone.css)
+    else await p.click("#timer-btn");
+    await sleep(450);
     const s1 = await st(), chips = await p.locator("#timer .isl-chip").count();
     await shot("idle-card");
     await p.click('#timer .isl-chip[data-min="25"]'); await sleep(150);
