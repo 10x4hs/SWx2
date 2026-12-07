@@ -49,6 +49,7 @@ import { homesE2E } from "./e2e-homes.mjs";
 import { plannerE2E } from "./e2e-planner.mjs";
 import { routinesE2E } from "./e2e-routines.mjs";
 import { phoneGlassE2E } from "./e2e-phone-glass.mjs";
+import { phoneTouchE2E } from "./e2e-phone-touch.mjs";
 import { portraitE2E } from "./e2e-portrait.mjs";
 import { section, count, aiMock, writeSummary } from "./lib/sections.mjs";
 
@@ -902,6 +903,11 @@ try {
     await sec("phone-glass", async () => {
     errs = [];
     await phoneGlassE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
+    });
+    // ---------- ㊱ 폰 손맛 · 불편 고치기 (2026-12-07, scripts/e2e-phone-touch.mjs) — 입력칸 16px 이상 · 작은 버튼 44px 누름 칸 · 토스트 밀어서 닫기 ----------
+    await sec("phone-touch", async () => {
+    errs = [];
+    await phoneTouchE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
     });
     // ---------- ㉛ 입장 화면 리퀴드 글래스 (2026-11-20, js/liquid-glass.js) — Chromium 에선 굴절 필터가 켜지고 변위 지도가 알약 크기, 반사광이 손가락을 따라가요 · 프리즘 띠 없음 ----------
     if (tv === "컴퓨터") await sec("gate-glass", async () => {
