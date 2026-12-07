@@ -22,8 +22,6 @@
     border: 1px solid var(--lg-edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 18px 40px -22px rgba(0, 0, 0, .8);
     backdrop-filter: blur(30px) saturate(150%); -webkit-backdrop-filter: blur(30px) saturate(150%);
   }
-  /* 시간표 · 반복 · 홈은 큰 판 대신 카드들이 바로 배경 위에 */
-  .main.glass:has(> .host-calendar, > .host-routines, > .host-home) { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 
   /* 처음 열 때 빛이 한 번 비스듬히 쓸고 지나가요 */
   .glass-shine, .rt-card { position: relative; overflow: hidden; }
@@ -58,7 +56,7 @@
   /* 더보기 창: 위에 밀린 앱 격자 + 검색 · 타이머 */
   .dock-more-pop .dm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; padding: 4px 2px 10px; }
   .dock-more-pop .dm-cell { position: relative; display: grid; justify-items: center; }
-  .dock-more-pop .dm-front { position: absolute; top: -6px; right: 4px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-md); color: var(--ink); background: var(--glass-3); border: 1px solid var(--lg-edge); }
+  .dock-more-pop .dm-front { position: absolute; top: -6px; left: 4px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-md); color: var(--ink); background: var(--glass-3); border: 1px solid var(--lg-edge); }
   .dock-more-pop .dm-tile { position: relative; width: auto; height: auto; display: grid; justify-items: center; gap: 6px; text-decoration: none; color: var(--ink-2); }
   .dock-more-pop .dm-tile .app-ic { width: 52px; height: 52px; border-radius: 13px; }
   .dock-more-pop .dm-tile::before { display: none; }
@@ -77,10 +75,9 @@
   .cal-page .cd-date { font-size: var(--fs-4xl); font-weight: 500; letter-spacing: -.035em; }
   .cal-page .dp-sub { display: none; }
   .cal-page .dp-zoom a { padding-inline: 10px; }
-  #dp-aic .aic-pick { display: none; } /* AI 모델 고르기는 컴퓨터에서만 — 폰은 자동 */
 
   /* 요약 카드: 끝낸 수(은빛 큰 숫자) · 남은 시간 · 칸 진행 */
-  .ph-sum:not([hidden]) { display: block; margin: 12px 0 0; padding: 16px 18px 14px; border-radius: 24px; }
+  .ph-sum:not([hidden]) { display: block; margin: 8px 0 0; padding: 14px 16px 12px; border-radius: 22px; }
   .ph-nums { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .ph-big { font-size: var(--ph-hero); font-weight: 300; letter-spacing: -.05em; line-height: 1; }
   .ph-big small { font-size: var(--fs-2xl); color: var(--ink-3); margin-left: 4px; letter-spacing: -.02em; -webkit-text-fill-color: currentColor; }
@@ -92,8 +89,8 @@
   .ph-bar { margin-top: 14px; overflow: hidden; } .ph-bar i { display: block; height: 100%; }
 
   /* 요일 줄: 오늘 고른 날은 Dock 달력처럼 흰 칸 + 빨간 요일 */
-  .ph-week { display: grid; grid-template-columns: repeat(7, 1fr); margin: 10px 0 0; padding: 6px; border-radius: 22px; }
-  .ph-week a { display: grid; justify-items: center; gap: 2px; padding: 7px 0; border-radius: 15px; text-decoration: none; color: var(--ink); transition: background .2s var(--ease), transform .3s var(--ease); }
+  .ph-week { display: grid; grid-template-columns: repeat(7, 1fr); margin: 8px 0 0; padding: 4px; border-radius: 20px; }
+  .ph-week a { display: grid; justify-items: center; gap: 1px; padding: 5px 0; border-radius: 15px; text-decoration: none; color: var(--ink); transition: background .2s var(--ease), transform .3s var(--ease); }
   .ph-week a:active { transform: scale(.92); }
   .ph-week small { font-size: var(--fs-2xs); color: var(--ink-3); }
   .ph-week span { font-size: var(--fs-xl); font-weight: 500; }
