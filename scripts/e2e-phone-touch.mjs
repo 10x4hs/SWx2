@@ -4,9 +4,14 @@
 //   3) 토스트를 옆으로 밀면 바로 닫혀요
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// 검사를 병렬로 돌릴 때 쓰는 임시 팀(t_team_…)의 대화방 주소는 서버가 400 으로 받아요 — 실제 팀에는 없는 일이라 그 콘솔 오류만 빼요
+const onlyTempTeamRoom = (errs, bad) => errs.filter((e) => !(/status of 400/.test(e) && bad.length && bad.every((u) => /^\/api\/room\?room=team%3At_team_/.test(u.replace(/^\d+ \w+ /, "")))));
+
 export async function phoneTouchE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs }) {
   if (w >= 861) return;
-  const D = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), made = [], rts = [];
+  const D = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), made = [], rts = [], bad4 = [];
+  const on4 = (r) => { if (r.status() >= 400 && r.url().startsWith(BASE)) bad4.push(r.url().slice(BASE.length)); };
+  p.on("response", on4);
   made.push((await (await ctx.request.post(BASE + "/api/plans", { headers: H, data: { scope: "day", period: "D:" + D, text: "손맛 검사", start: "10:00", mins: 30 } })).json()).plan.id);
   rts.push((await (await ctx.request.post(BASE + "/api/plans/routines", { headers: H, data: { text: "손맛 반복", days: [1, 3], start: "07:00", mins: 30 } })).json()).routine?.id);
   try {
@@ -57,8 +62,9 @@ export async function phoneTouchE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs })
     if (bb) { await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + bb.width / 2 + 140, bb.y + bb.height / 2, { steps: 6 }); await p.mouse.up(); }
     await sleep(400);
     const left = await t.count();
-    ok(!!bb && left === 0 && !getErrs().length, `${tv} · 토스트를 옆으로 밀면 닫혀요 — 떴음 ${!!bb} · 남은 토스트 ${left}${getErrs().length ? " — " + getErrs()[0] : ""}`);
+    ok(!!bb && left === 0 && !onlyTempTeamRoom(getErrs(), bad4).length, `${tv} · 토스트를 옆으로 밀면 닫혀요 — 떴음 ${!!bb} · 남은 토스트 ${left}${onlyTempTeamRoom(getErrs(), bad4).length ? " — " + onlyTempTeamRoom(getErrs(), bad4)[0] : ""}`);
   } finally {
+    p.off("response", on4);
     for (const id of made) await ctx.request.delete(BASE + "/api/plans/" + id, { headers: H }).catch(() => {});
     for (const id of rts) if (id) await ctx.request.delete(BASE + "/api/plans/routines/" + id, { headers: H }).catch(() => {});
   }

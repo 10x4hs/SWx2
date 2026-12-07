@@ -1035,20 +1035,22 @@ await section("routines", async () => {
   const dayPlans = async (text) => ((await call("a", "GET", `/plans?days=${today}..${add(today, 13)}`)).data.plans || []).filter((p) => p.text === text).sort((x, y) => (x.period < y.period ? -1 : 1));
   const days = (ps) => ps.map((p) => p.period.slice(2)).join(",");
   const made = [];
+  // 오늘이 아닌 세 요일 — 오늘 요일이 끼면 저녁 7시가 지나 돌릴 때 오늘 회차가 '지난 것'이 돼서 끄기 · 지우기 결과가 시각마다 달랐어요
+  const W3 = [1, 2, 4].map((n) => (dow(today) + n) % 7).sort((x, y) => x - y);
   try {
-    r = await call("a", "POST", "/plans/routines", { text: "반복 영어 회화", days: [1, 2, 4], start: "19:00", mins: 60, remind: 10 });
+    r = await call("a", "POST", "/plans/routines", { text: "반복 영어 회화", days: W3, start: "19:00", mins: 60, remind: 10 });
     const rid = r.data?.routine?.id; made.push(rid);
     let ps = await dayPlans("반복 영어 회화");
-    ok(r.status === 201 && r.data.routine.days.join() === "1,2,4" && r.data.routine.remind === 10 && days(ps) === want([1, 2, 4]).join() && ps.every((p) => p.start === "19:00" && p.mins === 60 && p.ref === `routine:${rid}:${p.period.slice(2)}`),
+    ok(r.status === 201 && r.data.routine.days.join() === W3.join() && r.data.routine.remind === 10 && days(ps) === want(W3).join() && ps.every((p) => p.start === "19:00" && p.mins === 60 && p.ref === `routine:${rid}:${p.period.slice(2)}`),
       `반복을 만들면 2주치가 하루 계획에 들어가요 (${ps.length}개 · ${days(ps)})`);
     r = await call("a", "POST", "/plans/routines", { text: "x", days: [], start: "19:00" }); ok(r.status === 400, "routines: 요일 없이 만들면 400");
     await call("a", "GET", "/plans/routines"); r = await call("a", "GET", "/plans/routines");
     ps = await dayPlans("반복 영어 회화");
     const st = r.data.routines.find((x) => x.id === rid)?.stats;
-    ok(ps.length === want([1, 2, 4]).length && new Set(ps.map((p) => p.period)).size === ps.length && st && st.week && st.rate8 && st.byDow.length === 3 && st.streak === 0 && st.next === want([1, 2, 4])[0],
+    ok(ps.length === want(W3).length && new Set(ps.map((p) => p.period)).size === ps.length && st && st.week && st.rate8 && st.byDow.length === 3 && st.streak === 0 && st.next === want(W3)[0],
       `같은 날 두 번 들어가지 않아요 (${ps.length}개 · 다음 ${st?.next})`);
     // 하루 지우기 → 반복을 고쳐 다시 채워도 그날은 비어 있어요
-    const fut = want([1, 2, 4]).filter((d) => d > today), victim = fut[1], vp = ps.find((p) => p.period === "D:" + victim);
+    const fut = want(W3).filter((d) => d > today), victim = fut[1], vp = ps.find((p) => p.period === "D:" + victim);
     await call("a", "DELETE", "/plans/" + vp.id);
     r = await call("a", "PATCH", "/plans/routines/" + rid, { mins: 45 });
     ps = await dayPlans("반복 영어 회화");
