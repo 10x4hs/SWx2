@@ -44,7 +44,8 @@
 
   /* ---------- Dock: 짙은 유리 선반 · 진짜 아이콘 5칸 + 더보기 · 프로필 ---------- */
   .rail.dock { margin: 0 8px 8px; padding: 9px 10px; border-radius: 28px; gap: 5px; justify-content: space-between; }
-  .rail.dock > #open-palette, .rail.dock > .dock-sep, .rail.dock #timer-btn, .rail.dock .rail-add { display: none; } /* 검색 · 타이머는 더보기 안으로 */
+  .rail.dock > #open-palette, .rail.dock > .dock-sep, .rail.dock #timer-btn, .rail.dock .rail-add { display: none; } /* 검색 · 타이머 · 페이지 추가는 더보기 안으로 */
+  .dock-more-btn.has-unread .dock-ping { display: block; } /* 새 메시지가 더보기 쪽 앱에 왔어요 */
   .rail.dock .rail-nav { overflow: visible; -webkit-mask: none; mask: none; padding-right: 0; margin-block: 0; padding-block: 0; flex: 0 1 auto; }
   .rail.dock #dock-list { display: flex; gap: 5px; flex: none; }
   .rail.dock #dock-list > .ph-over { display: none; }
@@ -56,6 +57,8 @@
 
   /* 더보기 창: 위에 밀린 앱 격자 + 검색 · 타이머 */
   .dock-more-pop .dm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; padding: 4px 2px 10px; }
+  .dock-more-pop .dm-cell { position: relative; display: grid; justify-items: center; }
+  .dock-more-pop .dm-front { position: absolute; top: -6px; right: 4px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-md); color: var(--ink); background: var(--glass-3); border: 1px solid var(--lg-edge); }
   .dock-more-pop .dm-tile { position: relative; width: auto; height: auto; display: grid; justify-items: center; gap: 6px; text-decoration: none; color: var(--ink-2); }
   .dock-more-pop .dm-tile .app-ic { width: 52px; height: 52px; border-radius: 13px; }
   .dock-more-pop .dm-tile::before { display: none; }
@@ -73,7 +76,7 @@
   .cal-page .cd-rel { display: none; }
   .cal-page .cd-date { font-size: var(--fs-4xl); font-weight: 500; letter-spacing: -.035em; }
   .cal-page .dp-sub { display: none; }
-  .cal-page .dp-zoom, .cal-page .dp-pick { display: none; }
+  .cal-page .dp-zoom a { padding-inline: 10px; }
   #dp-aic .aic-pick { display: none; } /* AI 모델 고르기는 컴퓨터에서만 — 폰은 자동 */
 
   /* 요약 카드: 끝낸 수(은빛 큰 숫자) · 남은 시간 · 칸 진행 */

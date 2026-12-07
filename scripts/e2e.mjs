@@ -331,7 +331,7 @@ try {
         await p.click("#dock-more-btn"); await p.waitForSelector("#dock-more-pop [data-act]", { timeout: 3000 }).catch(() => {});
         const acts = await p.evaluate(() => [...document.querySelectorAll("#dock-more-pop [data-act]")].map((b) => b.dataset.act).join(","));
         await p.keyboard.press("Escape");
-        ok(m.more && m.me && m.page && m.over === m.want && acts === "search,timer", `${tv} · Dock — 더보기 ${m.more} · 프로필 ${m.me} 화면 안 · 밀린 칸 ${m.over}/${m.want} · 더보기 안 ${acts} · 가로 넘침 없음 ${m.page}`);
+        ok(m.more && m.me && m.page && m.over === m.want && /^search,timer/.test(acts), `${tv} · Dock — 더보기 ${m.more} · 프로필 ${m.me} 화면 안 · 밀린 칸 ${m.over}/${m.want} · 더보기 안 ${acts} · 가로 넘침 없음 ${m.page}`);
         return;
       }
       await p.setViewportSize({ width: 1300, height: 560 });
@@ -396,7 +396,7 @@ try {
       const NAVF = { study: "study", news: "news", biz: "biz", dev: "dev", cim: "cim", psy: "psy" }, open = (await (await ctx.request.get(BASE + "/api/features", { headers: H })).json()).open || [];
       const mine = await p.evaluate(() => ({ navs: [...document.querySelectorAll("#dock-list [data-nav]")].map((a) => a.dataset.nav), tile: document.querySelectorAll("#dock-more-btn").length, slots: document.querySelectorAll("#dock-list > [data-dock]").length }));
       const shut = Object.keys(NAVF).filter((k) => !open.includes(NAVF[k]));
-      const fullTile = Object.keys(NAVF).every((k) => mine.navs.includes(k) === !shut.includes(k)) && mine.tile === (shut.length || (w < 861 && mine.slots > 5) ? 1 : 0); // 폰은 앞 5칸이 넘으면 밀린 앱 때문에도 더보기가 있어요 (2026-12-07)
+      const fullTile = Object.keys(NAVF).every((k) => mine.navs.includes(k) === !shut.includes(k)) && mine.tile === (shut.length || w < 861 ? 1 : 0); // 폰은 늘 더보기가 있어요 — 밀린 앱 · 검색 · 타이머 · 페이지 추가 (2026-12-07)
       ok(noLocked && dock.tiles === 1 && listed && /기다리는/.test(waiting) && pending && closed && sameName && korean(meTxt) && korean(cmTxt) && fullTile,
         `${tv} · Dock 더보기 — 잠긴 앱 Dock 밖 ${noLocked} (${dock.navs.join(",")}) · 타일 ${dock.tiles} · 창 ${pop?.rows.length}줄 + 뺀 앱 "${pop?.off}" ${listed} · 신청 → "${waiting}" 서버 ${pending} · Esc 초점 ${closed} · 이름 ${planT.join("=")} ${roomT.join("=")} · 프로필 "${meTxt}" · 우클릭 "${cmTxt}" · 열린 사람 Dock ${fullTile} (잠김 ${shut.join(",") || "없음"} · 타일 ${mine.tile})`);
     } catch (e) { ok(false, `${tv} · Dock 더보기 — ${String(e.message).split("\n")[0]}`); }

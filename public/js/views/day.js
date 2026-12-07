@@ -114,7 +114,7 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
     const box = $("#ph-sum", el); if (!box) return;
     const n = timed.length, d = timed.filter((p) => p.done).length, left = timed.filter((p) => !p.done && !p.missed).reduce((a, p) => a + (p.mins || 0), 0);
     box.hidden = !n;
-    box.innerHTML = n ? `<div class="ph-nums"><b class="ph-big"><span>${d}</span><small>/ ${n}</small></b><span class="ph-left"><b>${left ? hm(left) : "다 했어요"}</b>${left ? "남았어요" : ""}</span></div>${n <= 12 ? `<div class="ph-seg" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i < d ? ' class="on"' : ""}></i>`).join("")}</div>` : `<div class="ph-bar" aria-hidden="true"><i style="width:${Math.round((d / n) * 100)}%"></i></div>`}` : "";
+    box.innerHTML = n ? `<div class="ph-nums"><b class="ph-big"><span>${d}</span><small>/ ${n}</small></b><span class="ph-left"><b>${left ? hm(left) : d === n ? "다 했어요" : "남은 것 없음"}</b>${left ? "남았어요" : ""}</span></div>${n <= 12 ? `<div class="ph-seg" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i < d ? ' class="on"' : ""}></i>`).join("")}</div>` : `<div class="ph-bar" aria-hidden="true"><i style="width:${Math.round((d / n) * 100)}%"></i></div>`}` : "";
   }
   el.innerHTML = `
     <header class="cd-head">
@@ -134,7 +134,7 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
         <nav class="seg sm dp-zoom" aria-label="크게 보기"><a href="#/calendar/m/${day.slice(0, 7)}">월</a><a href="#/calendar/year/diary/${day.slice(0, 4)}">연</a></nav>
       </div>
     </header>
-    <section class="ph-sum glass-shine" id="ph-sum" aria-label="오늘 끝낸 만큼" hidden></section>
+    <section class="ph-sum glass-shine" id="ph-sum" aria-label="${esc(`${who === me.id ? "" : (ctx.user(who)?.display_name || "") + " · "}${longDate(date)} 끝낸 만큼`)}" hidden></section>
     <nav class="ph-week" aria-label="이번 주">${phWeek()}</nav>
     <div id="dp-aic"></div>
     <div class="dp-ai-score" id="dp-ai-score" hidden></div>

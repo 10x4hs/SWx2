@@ -19,7 +19,7 @@ let ctx, NAV, parseRoute, getLastView;
 export function initDock(deps) {
   ({ ctx, NAV, parseRoute, getLastView } = deps);
   initFolders({ ctx, save: saveDock });
-  initDockMore({ ctx, redraw: drawDock, here: () => parseRoute().nav });
+  initDockMore({ ctx, redraw: drawDock, here: () => parseRoute().nav, promote: (key) => saveDock({ order: [key, ...$$("#dock-list > [data-dock]").map((x) => x.dataset.dock).filter((k) => k !== key)], folders: ctx.me.dock_folders || {} }) });
   setInterval(() => { if (ctx.me && document.visibilityState === "visible") refreshUnread(); }, 60_000);
   window.addEventListener("trio:changed", (e) => { if (e.detail?.kind === "room") refreshUnread(); });
   window.addEventListener("room-live", (e) => { if (e.detail?.from !== ctx.me?.id) refreshUnread(); }); // 새 메시지 → 배지 바로
@@ -53,6 +53,7 @@ export async function refreshUnread() {
     el.textContent = unreadText || "0";
     el.hidden = n === 0;
     ping(n > 0);
+    syncMorePing();
   } catch {}
 }
 
@@ -77,17 +78,20 @@ export function drawDock() {
   // 폰: 앞 5칸만 선반에 — 나머지 칸은 .ph-over 로 숨기고 '더보기' 격자로 (phone-dock.js). 컴퓨터는 그대로 모두
   const items = sortByOrder(withFolders(entries), ctx.me.dock_order), phone = matchMedia(PHONE_Q).matches;
   const { over } = phone ? splitPhoneDock(items.map((x) => x.key)) : { over: [] };
-  el.innerHTML = items.map((x) => x.html).join("") + moreTile(off, live.filter((n) => !canOpen(n)), cur.nav, over.length);
+  el.innerHTML = items.map((x) => x.html).join("") + moreTile(off, live.filter((n) => !canOpen(n)), cur.nav, over.length, phone);
   $$(":scope > [data-dock]", el).forEach((x, i) => x.classList.toggle("ph-over", phone && i >= PHONE_SLOTS));
   const nv = CSS.escape(cur.nav || ""), mb = $("#dock-more-btn");
-  if (mb && el.querySelector(`:scope > .ph-over [data-nav="${nv}"], :scope > .ph-over[data-nav="${nv}"]`)) mb.setAttribute("aria-current", "page"); // 지금 앱이 더보기 쪽이면 타일에 점
+  if (mb && el.querySelector(`:scope > .ph-over [data-nav="${nv}"], :scope > .ph-over[data-nav="${nv}"]`)) mb.setAttribute("aria-current", "page"); // 지금 앱이 밀린 칸이면 타일에 점 (뺀 · 잠긴 앱 점은 moreTile 이 이미)
   $$("[data-nav]", el).forEach((a) => { if (a.dataset.nav === cur.nav) a.setAttribute("aria-current", "page"); });
   // 폴더 타일: 안 아이콘 4개까지 작게 (2x2). 접혀 있을 때 지금 화면이 안에 있으면 타일에 점 (CSS :has 라 화면을 옮겨도 따라가요)
   $$("[data-folder]", el).forEach((f) => {
     f.querySelector(".fold-grid").innerHTML = $$(".dock-fold-items .app-ic", f).slice(0, 4).map((ic) => `<span class="fold-mini">${ic.outerHTML}</span>`).join("");
   });
   const b = $("#room-badge"); if (b && unreadText) { b.textContent = unreadText; b.hidden = false; ping(true); }
+  syncMorePing();
 }
+// 폰: 새 메시지 배지가 있는 앱이 더보기 쪽으로 밀려 있으면 더보기 타일에 같은 표시
+function syncMorePing() { const mb = $("#dock-more-btn"); if (mb) mb.classList.toggle("has-unread", !!$("#dock-list > .ph-over .dock-badge:not([hidden]), #dock-list > .ph-over.has-unread")); }
 // 폴더 묶기: 폴더 안 아이콘은 폴더 타일 하나로 (안 보이는 아이콘은 건너뛰어요 · 하나도 안 보이면 폴더도 안 그려요)
 function withFolders(entries) {
   const folders = ctx.me.dock_folders || {}, byKey = new Map(entries.map((x) => [x.key, x])), inside = new Set(), open = openSet(), out = [];

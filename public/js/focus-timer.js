@@ -168,7 +168,7 @@ function collapse(refocus) {
   const el = $("#timer");
   if (!el) return;
   el.hidden = true; $("#timer-btn")?.setAttribute("aria-expanded", "false");
-  if (refocus) (phase() === "idle" ? $("#timer-btn") : el.querySelector(".isl-pill"))?.focus();
+  if (refocus) (phase() === "idle" ? timerHome() : el.querySelector(".isl-pill"))?.focus();
 }
 // 끝 알약을 부드럽게 내보낸 뒤 쉬는 상태로
 function leave() {
@@ -325,7 +325,7 @@ export function renderTimer() {
   card.querySelector("#tm-toggle")?.addEventListener("click", () => (timer.running ? timer.pause() : timer.start()));
   card.querySelector("#tm-plus")?.addEventListener("click", () => timer.addMinutes(5));
   card.querySelector("#tm-stop")?.addEventListener("click", () => {
-    timer.stop(); collapse(false); $("#timer-btn")?.focus({ preventScroll: true });
+    timer.stop(); collapse(false); timerHome()?.focus({ preventScroll: true });
     toast("집중을 멈췄어요. 이번 시간은 기록하지 않았어요.");
   });
   card.querySelector("#tm-start")?.addEventListener("click", () => { collapse(false); timer.start(); el.querySelector(".isl-pill")?.focus({ preventScroll: true }); });
@@ -386,3 +386,6 @@ async function notify(title, body) {
     reg ? await reg.showNotification(title, opt) : new Notification(title, opt);
   } catch {}
 }
+
+// 타이머 버튼이 안 보이면(폰: Dock 에서 더보기 안으로 옮겼어요 — css/phone.css) 초점은 더보기 버튼으로
+function timerHome() { const b = document.getElementById("timer-btn"); return b && b.offsetParent ? b : document.getElementById("dock-more-btn") || b; }

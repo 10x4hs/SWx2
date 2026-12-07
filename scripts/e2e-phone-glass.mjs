@@ -44,8 +44,19 @@ export async function phoneGlassE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs })
     if (target) await p.click(`#dock-more-pop .dm-tile[data-nav="${target}"]`);
     await sleep(900);
     const after = await p.evaluate(() => ({ hash: location.hash, pop: !!document.querySelector("#dock-more-pop"), cur: document.querySelector("#dock-more-btn")?.getAttribute("aria-current") }));
-    ok(grid.tiles.length >= 1 && grid.tiles.join() === grid.hidden.join() && grid.ids === 0 && grid.acts === 2 && !after.pop && after.hash !== "#/routines" && after.cur === "page",
-      `${tv} · 더보기를 누르면 나머지 앱이 격자로 떠요 — 격자 ${grid.tiles.join(",")} · 겹친 id ${grid.ids} · 검색/타이머 ${grid.acts} · 누름 → ${after.hash} · 더보기 점 ${after.cur}`);
+    ok(grid.tiles.length >= 1 && grid.tiles.join() === grid.hidden.join() && grid.ids === 0 && grid.acts >= 2 && !after.pop && after.hash !== "#/routines" && after.cur === "page",
+      `${tv} · 더보기를 누르면 나머지 앱이 격자로 떠요 — 격자 ${grid.tiles.join(",")} · 겹친 id ${grid.ids} · 검색 · 타이머 · 페이지 추가 ${grid.acts} · 누름 → ${after.hash} · 더보기 점 ${after.cur}`);
+
+    // 2-1) 밀린 칸 '↑' → Dock 맨 앞(선반)으로 · 저장돼요
+    await go("#/routines", ".rt");
+    await p.click("#dock-more-btn"); await p.waitForSelector("#dock-more-pop [data-front]", { timeout: 4000 }).catch(() => {});
+    const key = await p.evaluate(() => document.querySelector("#dock-more-pop [data-front]")?.dataset.front);
+    if (key) await p.click(`#dock-more-pop [data-front="${key}"]`);
+    await sleep(1200);
+    const pr = await p.evaluate(() => ({ first: document.querySelector("#dock-list > [data-dock]")?.dataset.dock, shelf: [...document.querySelectorAll("#dock-list > [data-dock]:not(.ph-over)")].length }));
+    const saved = (await (await ctx.request.get(BASE + "/api/me", { headers: H })).json()).user.dock_order || [];
+    await ctx.request.patch(BASE + "/api/me", { headers: H, data: { dock_order: null } });
+    ok(key && pr.first === key && saved[0] === key && pr.shelf === 5, `${tv} · 더보기 칸을 Dock 앞으로 — ${key} → 맨 앞 ${pr.first} · 저장 ${saved[0]} · 선반 ${pr.shelf}칸`);
 
     // 3) 시간표: 요약 카드 · 요일 줄 아래로 격자가 첫 화면 안에서
     await go("#/calendar/" + D, "#dp-grid");

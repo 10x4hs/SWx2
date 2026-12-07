@@ -7,5 +7,5 @@ export const PHONE_Q = "(max-width: 860px)";
 export function splitPhoneDock(keys, cur = null, n = PHONE_SLOTS) {
   const list = Array.isArray(keys) ? keys.filter(Boolean) : [];
   const shelf = list.slice(0, n), over = list.slice(n);
-  return { shelf, over, overCurrent: cur != null && over.includes(cur) };
+  return { shelf, over, overCurrent: over.includes(cur) };
 }
