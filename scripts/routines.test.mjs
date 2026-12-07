@@ -198,6 +198,8 @@ test("cleanRoutine: 경계 · 고칠 때 준 것만", () => {
   assert.equal(cleanRoutine({ text: "a", days: [1], start: "19:00", mins: 600 }).value.mins, 600);
   for (const bad of ["x19:00", "19:00x", "19:60"]) assert.equal(cleanRoutine({ text: "a", days: [1], start: bad }).error, "시각은 HH:MM 이에요.", bad);
   assert.equal(cleanRoutine({ text: "a", days: [1] }).error, "시각은 HH:MM 이에요.", "시각이 없으면");
+  assert.equal(cleanRoutine({ days: [1], start: "19:00" }).error, "이름을 적어 주세요.", "이름이 없으면");
+  assert.equal(cleanRoutine({ text: null, days: [1], start: "19:00" }).error, "이름을 적어 주세요.");
   assert.deepEqual(cleanRoutine({ text: " 새 이름 " }, { partial: true }).value, { text: "새 이름" });
   assert.deepEqual(cleanRoutine({ mins: 45 }, { partial: true }).value, { mins: 45 });
   assert.deepEqual(cleanRoutine({ remind: 5 }, { partial: true }).value, { remind: 5 });
