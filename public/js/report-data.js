@@ -13,7 +13,7 @@ const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 
 /** ISO 주차 "2026-W50" (또는 "W:2026-W50") → { week, key, days[7], prev, next, month, label } · 잘못된 글이면 null */
 export function weekInfo(w) {
-  const m = /^(?:W:)?(\d{4})-W(\d{2})$/.exec(String(w || ""));
+  const m = /^(?:W:)?(\d{4})-W(\d{2})$/.exec(String(w));
   if (!m) return null;
   const y = +m[1], n = +m[2]; // 범위(1–53 · 그해에 W53 이 있나)는 아래 되돌려 맞춰 보기가 함께 걸러요
   const jan4 = Date.UTC(y, 0, 4), mon1 = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * DAY, mon = mon1 + (n - 1) * 7 * DAY;
@@ -39,13 +39,12 @@ export const CATS = [
 ];
 export function catOf(text, project = null) {
   if (project && String(project).trim()) return String(project).trim();
-  const t = String(text || "");
-  for (const [name, re] of CATS) if (re.test(t)) return name;
+  for (const [name, re] of CATS) if (re.test(String(text ?? ""))) return name;
   return "기타";
 }
 
 /** 계획 하나의 결과: ok 끝냄 · miss 못함 · no 지났는데 안 함 · future 예정 */
-export const lenOf = (p) => (Number.isFinite(+p.mins) && +p.mins > 0 ? +p.mins : 30); // 길이가 비면 30분 (day.js · plan-clip 과 같게)
+export const lenOf = (p) => (Number(p.mins) > 0 ? Number(p.mins) : 30); // NaN > 0 은 거짓이라 이상한 값도 30 // 길이가 비면 30분 (day.js · plan-clip 과 같게)
 export function resultOf(p, day, now) {
   if (p.done) return "ok";
   if (p.missed) return "miss";
@@ -62,14 +61,14 @@ export function resultOf(p, day, now) {
  */
 export function buildReport({ week, plans = [], prevPlans = [], weekGoals = [], monthGoals = [], board = [], cols = [], routines = [], nextPlans = [], now, weekStart = -Infinity, weekEnd = Infinity }) {
   const byDay = new Map(week.days.map((d) => [d, []]));
-  for (const p of plans) { const d = String(p.period || "").slice(2); if (byDay.has(d)) byDay.get(d).push(p); }
+  for (const p of plans) { const d = String(p.period).slice(2); if (byDay.has(d)) byDay.get(d).push(p); }
   const days = week.days.map((day, i) => {
     const all = byDay.get(day), timed = all.filter((p) => p.start).sort((a, b) => toMin(a.start) - toMin(b.start) || String(a.text).localeCompare(String(b.text)));
     const rows = timed.map((p) => ({ start: p.start, end: clock(toMin(p.start) + lenOf(p)), mins: lenOf(p), text: String(p.text || ""), res: resultOf(p, day, now), focus: Math.max(0, Math.round(+p.focus_mins || 0)), cat: catOf(p.text, p.project), routine: /^routine:/.test(p.ref || ""), prio: p.priority || null, overlap: false }));
-    for (let a = 0; a < rows.length; a++) for (let b = a + 1; b < rows.length; b++) {
+    for (let a = 0; a + 1 < rows.length; a++) for (let b = a + 1; b < rows.length; b++) {
       const s1 = toMin(rows[a].start), s2 = toMin(rows[b].start);
       if (s2 >= s1 + rows[a].mins) break; // 시작 순서라 뒤는 더 늦어요
-      if (rows[a].mins && rows[b].mins) { rows[a].overlap = true; rows[b].overlap = true; }
+      rows[a].overlap = true; rows[b].overlap = true; // 길이는 늘 1분 이상 (lenOf)
     }
     const closed = rows.filter((r) => r.res !== "future"), ok = rows.filter((r) => r.res === "ok");
     return { day, dow: DOW[i], rows, loose: all.filter((p) => !p.start).map((p) => ({ text: String(p.text || ""), done: !!p.done, status: p.status || null })),
@@ -92,7 +91,7 @@ export function buildReport({ week, plans = [], prevPlans = [], weekGoals = [], 
   const heat = days.map(() => Array(24).fill(0));
   days.forEach((d, di) => d.rows.forEach((r) => {
     if (r.res !== "ok" || r.cat === "잠") return;
-    for (let m = toMin(r.start); m < toMin(r.start) + r.mins && m < 24 * 60; m++) heat[di][Math.floor(m / 60)]++;
+    for (let m = toMin(r.start), end = Math.min(toMin(r.start) + r.mins, 24 * 60); m < end; m++) heat[di][Math.floor(m / 60)]++; // 자정 넘는 몫은 그날 칸 밖
   }));
 
   // 목표 · 보드 · 반복

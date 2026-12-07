@@ -180,3 +180,75 @@ test("가장자리 한 주의 마크다운이 정답 파일과 같아요", () =>
   assert.equal(r.days[0].rows[3].end, "00:30", "자정 넘김");
   assert.deepEqual(r.facts.map((f) => f[0]), ["가장 잘 끝낸 시간대", "가장 밀린 날", "가장 길게 한 일 (잠 빼고)", "자주 못한 일", "지난주와 비교"]);
 });
+
+// ---------- 갈래 · 경계 (변이 검사가 찾아 준 빈 곳) ----------
+test("빈 주는 빈 칸을 그리지 않아요", () => {
+  const r = buildReport({ week: W, now: NOW });
+  assert.deepEqual(r.board.map((c) => [c.id, c.count, c.top.length]), [["todo", 0, 0]]);
+  assert.deepEqual(r.routines, []); assert.deepEqual(r.goals, { week: [], month: [] }); assert.deepEqual(r.upcoming, { n: 0, min: 0 });
+  assert.equal(r.heat.length, 7); assert.ok(r.heat.every((h) => h.length === 24 && h.every((v) => v === 0)));
+  const m = toMarkdown(r);
+  for (const h of ["## 반복", "## 시간 쓰임", "## 눈에 띈 것", "이번 달", "| 시각 |"]) assert.ok(!m.includes(h), h);
+  assert.ok(m.endsWith("## 할 일 보드\n\n| 할 일 (0) |\n|---|\n"), "보드 머리만 · 문서 끝");
+});
+
+test("시각 없는 할 일만 있는 날 · 반복 ref 는 앞에서만", () => {
+  const r = buildReport({ week: W, now: NOW, plans: [P("2026-12-07", "체크만", null, null), P("2026-12-07", "가짜", "09:00", 30, { ref: "xroutine:r1:2026-12-07" })] });
+  assert.equal(r.days[0].rows[0].routine, false);
+  const r2 = buildReport({ week: W, now: NOW, plans: [P("2026-12-08", "체크만", null, null)] });
+  const m = toMarkdown(r2);
+  assert.ok(m.includes("### 화요일 12/8 — 예정 0 · 계획 0:00 · 끝냄 0:00\n\n- [ ] 체크만\n"), "표 없이 체크 목록만");
+});
+
+test("목표 · 반복 · 보드의 빠진 값과 경계", () => {
+  const r = buildReport({ week: W, now: { day: "2026-12-13", min: 0 },
+    weekGoals: [{ done: 1 }], monthGoals: [{ text: "달" }],
+    routines: [{ id: "r1", days: [1], active: false }, { id: "r2", text: "x", days: [0, 1, 2, 3, 4, 5, 6], stats: { rate8: { pct: 0 }, streak: 3 } }],
+    plans: [P("2026-12-13", "일 회차", "23:30", 20, { ref: "routine:r2:2026-12-13" })],
+    board: [1, 2, 3, 4].map((i) => ({ text: "할 " + i })).concat([{ text: "시작 그 순간", status: "done", done: 1, done_at: 1000 }, { text: "끝 그 순간", status: "done", done: 1, done_at: 5000 }, { text: "늦은 미완", due: "2026-12-12" }]),
+    cols: [{ id: "todo", name: "해야 함" }, { id: "done", name: "다 함" }], weekStart: 1000, weekEnd: 5000 });
+  assert.equal(r.past, false, "그 주 마지막 날은 아직 지난 주가 아니에요");
+  assert.deepEqual(r.goals, { week: [{ text: "", done: true, prio: null }], month: [{ text: "달", done: false, prio: null }] });
+  assert.deepEqual(r.routines.map((x) => [x.text, x.active, x.days, x.r8, x.streak, x.week, x.per[6]]), [["", false, [1], null, 0, "0/0", "off"], ["x", true, [0, 1, 2, 3, 4, 5, 6], 0, 3, "0/0", "future"]]);
+  assert.deepEqual(r.routines[1].per, { 0: "none", 1: "none", 2: "none", 3: "none", 4: "none", 5: "none", 6: "future" });
+  assert.deepEqual(r.board.map((c) => [c.name, c.count, c.top.map((x) => x.text)]), [["해야 함", 5, ["할 1", "할 2", "할 3"]], ["다 함", 1, ["시작 그 순간"]]]);
+  assert.equal(r.board[0].top.length, 3); assert.equal(r.board[0].top[0].late, false);
+  assert.deepEqual(buildReport({ week: W, now: NOW, board: [{ text: "늦음", due: "2026-12-07" }, { text: "오늘 마감", due: "2026-12-08" }, { text: "끝낸 늦음", due: "2026-12-01", done: 1, status: "done" }] }).board.map((c) => c.top.map((x) => x.late)), [[true, false], [false]]);
+  const m = toMarkdown(r);
+  assert.ok(m.includes("| x  | ● ● ● ● ● ● · | 0/0 | 0% | 3회 |") === false && m.includes("| x  | · · · · · · · | 0/0 | 0% | 3회 |"), "none · future 는 · · off 는 빈칸");
+  assert.ok(m.includes("|   | ·             | 0/0 | – | 0회 |"), "꺼 둔 반복도 반복 요일(월)은 · (회차 없음)");
+  assert.ok(m.includes("| 해야 함 (5) | 다 함 (1) |\n|---|---|\n| 할 1 | 시작 그 순간 |\n| 할 2 |  |\n| 할 3 |  |\n"), "칸마다 개수가 달라도 위에서 3줄");
+  assert.ok(m.includes("**이번 달 (0 / 1)**\n- [ ] 달\n"));
+});
+
+test("눈에 띈 것: 동률 · 다 끝낸 날 · 비교할 수 없을 때", () => {
+  // 9–12시 3개 중 2개(67%) · 15–18시 3개 중 2개(67%) · 12–15시 4개 중 3개(75%) → 75% 밴드
+  const mk = (h, i, d) => P("2026-12-07", `t${h}-${i}`, `${String(h).padStart(2, "0")}:${i * 10 + 10}`, 5, d ? { done: 1 } : { missed: 1 });
+  const plans = [mk(9, 0, 1), mk(9, 1, 1), mk(9, 2, 0), mk(12, 0, 1), mk(12, 1, 1), mk(12, 2, 1), mk(12, 3, 0), mk(15, 0, 1), mk(15, 1, 1), mk(15, 2, 0)];
+  let f = Object.fromEntries(buildReport({ week: W, now: NOW, plans }).facts);
+  assert.deepEqual(f["가장 잘 끝낸 시간대"], "12–15시");
+  // 같은 비율이면 개수가 많은 밴드
+  const tie = [mk(9, 0, 1), mk(9, 1, 0), mk(12, 0, 1), mk(12, 1, 0), mk(12, 2, 1), mk(12, 3, 0)];
+  assert.equal(Object.fromEntries(buildReport({ week: W, now: NOW, plans: tie }).facts)["가장 잘 끝낸 시간대"], "12–15시");
+  // 다 끝낸 날뿐이면 '가장 밀린 날' 없음 · 지난주 없으면 비교 없음 · 이번 주가 비면 비교 없음
+  f = Object.fromEntries(buildReport({ week: W, now: NOW, plans: [mk(9, 0, 1), mk(9, 1, 1), mk(9, 2, 1)] }).facts);
+  assert.equal(f["가장 밀린 날"], undefined); assert.equal(f["지난주와 비교"], undefined); assert.equal(f["자주 못한 일"], undefined); assert.equal(f["같은 시각에 겹친 계획"], undefined);
+  assert.equal(Object.fromEntries(buildReport({ week: W, now: NOW, prevPlans: [P("2026-12-01", "a", "09:00", 30, { done: 1 })] }).facts)["지난주와 비교"], undefined);
+  // 자주 못한 일: 많이 못한 순서 · 셋까지 · 한 번은 빼요
+  const miss = (t, n) => Array.from({ length: n }, (_, i) => P("2026-12-07", t, `0${i}:00`, 10, { missed: 1 }));
+  const r = buildReport({ week: W, now: NOW, plans: [...miss("둘", 2), ...miss("넷", 4), ...miss("셋", 3), ...miss("한번", 1), ...miss("또둘", 2)] });
+  assert.equal(Object.fromEntries(r.facts)["자주 못한 일"], "넷 ×4 · 셋 ×3 · 둘 ×2");
+  // 지난주 비교: 떨어지면 − · 끝낸 시간이 줄면 −
+  const down = Object.fromEntries(buildReport({ week: W, now: NOW, plans: [P("2026-12-07", "a", "09:00", 30, { missed: 1 })], prevPlans: [P("2026-11-30", "b", "09:00", 90, { done: 1 })] }).facts);
+  assert.equal(down["지난주와 비교"], "달성률 -100%p");
+  assert.deepEqual(buildReport({ week: W, now: NOW, plans: [P("2026-12-07", "a", "09:00", 30, { missed: 1 })], prevPlans: [P("2026-11-30", "b", "09:00", 90, { done: 1 })] }).facts.find((x) => x[0] === "지난주와 비교")[2], "끝낸 시간 −1시간 30분");
+  const md = toMarkdown(buildReport({ week: W, now: NOW, plans: [P("2026-12-07", "a", "09:00", 30, { missed: 1 })], prevPlans: [P("2026-11-30", "b", "09:00", 90, { done: 1 })] }));
+  assert.ok(md.includes("| **0%** (1개 중 0개) · 지난주 -100%p |"));
+  assert.ok(toMarkdown(buildReport({ week: W, now: NOW, weekGoals: [{ text: "g" }] })).includes("| – (0개 중 0개) | **0분** / 계획 0분 | **0 / 1** |"), "계획 없이 목표만 있는 주");
+});
+
+test("분야: 앞에서만 맞는 말 · 프로젝트 공백", () => {
+  assert.equal(catOf("x", " Vertas "), "Vertas");
+  assert.equal(catOf("the period"), "기타"); assert.equal(catOf("go sleep"), "기타"); assert.equal(catOf("잠깐 쉬기"), "생활 · 쉼"); assert.equal(catOf("잠"), "잠"); assert.equal(catOf("exam prep"), "공부");
+  assert.equal(catOf(undefined), "기타");
+});
