@@ -47,6 +47,7 @@ import { gestE2E } from "./e2e-gest.mjs";
 import { lazyE2E } from "./e2e-lazy.mjs";
 import { homesE2E } from "./e2e-homes.mjs";
 import { plannerE2E } from "./e2e-planner.mjs";
+import { routinesE2E } from "./e2e-routines.mjs";
 import { portraitE2E } from "./e2e-portrait.mjs";
 import { section, count, aiMock, writeSummary } from "./lib/sections.mjs";
 
@@ -878,6 +879,11 @@ try {
     await sec("planner", async () => {
     errs = [];
     await plannerE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
+    });
+    // ---------- ㉞ 반복 일정 (2026-12-07, scripts/e2e-routines.mjs) — 반복 탭에서 만들기 · 시간표 ↻ · 우클릭 '매주 반복으로' · 끄기 · 지우기 ----------
+    await sec("routines", async () => {
+    errs = [];
+    await routinesE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
     });
     // ---------- ㉛ 입장 화면 리퀴드 글래스 (2026-11-20, js/liquid-glass.js) — Chromium 에선 굴절 필터가 켜지고 변위 지도가 알약 크기, 반사광이 손가락을 따라가요 · 프리즘 띠 없음 ----------
     if (tv === "컴퓨터") await sec("gate-glass", async () => {

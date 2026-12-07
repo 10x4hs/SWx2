@@ -417,6 +417,7 @@ function parseRoute() {
   if (a === "planner") return { view: "planner", nav: "calendar", scope: b || null }; // AI로 짜기 — Plan 탭 줄 안
   if (a === "checklist") return { view: "checklist", nav: "calendar", day: b || null }; // 하루 체크리스트 (홈의 오늘 링에서) · /list · /board = Plan 탭
   if (a === "goals") return { view: "goals", nav: "calendar", scope: b || "week", key: c || null }; // 이번 주 · 이번 달 · 올해 목표 (홈 링에서)
+  if (a === "routines") return { view: "routines", nav: "calendar" }; // 반복 일정 — Plan 탭 줄 안
   if (a === "diary") return { view: "diaryRoom", nav: "diary", who: b === "u" ? c || null : null, day: b === "u" ? d || null : b || null }; // 둘이 같이 보는 일기 (#/diary/<날짜> · #/diary/u/<id>/<날짜>)
   if (a === "calendar" && b === "diary") return { view: "diaryRoom", nav: "diary", who: null, day: c || null }; // 일기 페이지 (일기 모임은 새 페이지로)
   if (a === "calendar" && b === "year") return { view: "calendar", nav: "calendar", mode: "year", tab: c === "rec" ? "rec" : "diary", year: /^\d{4}$/.test(d || "") ? +d : null };

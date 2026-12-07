@@ -32,6 +32,7 @@ import { on, match } from "./router.js";
 import { requireUser, sessionUser, tokenUser, loginWith, MUST_CHANGE_OPEN, registerAuth } from "./auth.js";
 import { registerPlans } from "./plans.js";
 import { registerPatterns } from "./patterns.js";
+import { registerRoutines } from "./routines.js";
 import { registerDiary } from "./diary.js";
 import { registerAdmin } from "./admin.js";
 import { registerTeams } from "./teams.js";
@@ -153,6 +154,7 @@ async function internalCall(env, ec, origin, user, method, path, payload) {
 // ---------- routes: 등록 순서가 곧 매칭 순서예요 (auth → plans · logs → diary → notes → records → 나머지) ----------
 registerAuth(on);
 registerAvatar(on, { fail }); // 프로필 사진 (GET /avatar/:id?v= — 버전 주소 · 1년 캐시)
+registerRoutines(on); // 반복 일정 (/plans/routines…) — /plans/:id 보다 먼저
 registerPatterns(on); // 계획 패턴 (GET /plans/patterns) — 'AI로 짜기'가 쓰는 지난 기록 요약
 registerPlans(on);
 registerDiary(on);

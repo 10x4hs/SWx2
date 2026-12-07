@@ -1027,6 +1027,95 @@ await section("auto-focus", async () => {
 });
 
 // ---------- 계획 패턴 ('AI로 짜기'가 쓰는 지난 기록 요약 · 초안 — src/patterns.js). 먼 앞날(2031-03-07 금)을 '오늘'로 줘서 다른 구역의 계획과 섞이지 않게 ----------
+// ---------- 반복 일정 (src/routines.js) — 만들기 · 2주 채우기 · 하루 지우기 · 끄기 · 시각 바꾸기 · 남의 것 · 시간표 계획으로 · 알림 ----------
+await section("routines", async () => {
+  const k = new Date(Date.now() + 9 * 3600e3), today = k.toISOString().slice(0, 10);
+  const add = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), dow = (d) => new Date(d + "T00:00:00Z").getUTCDay();
+  const span = Array.from({ length: 14 }, (_, i) => add(today, i)), want = (days) => span.filter((d) => days.includes(dow(d)));
+  const dayPlans = async (text) => ((await call("a", "GET", `/plans?days=${today}..${add(today, 13)}`)).data.plans || []).filter((p) => p.text === text).sort((x, y) => (x.period < y.period ? -1 : 1));
+  const days = (ps) => ps.map((p) => p.period.slice(2)).join(",");
+  const made = [];
+  try {
+    r = await call("a", "POST", "/plans/routines", { text: "반복 영어 회화", days: [1, 2, 4], start: "19:00", mins: 60, remind: 10 });
+    const rid = r.data?.routine?.id; made.push(rid);
+    let ps = await dayPlans("반복 영어 회화");
+    ok(r.status === 201 && r.data.routine.days.join() === "1,2,4" && r.data.routine.remind === 10 && days(ps) === want([1, 2, 4]).join() && ps.every((p) => p.start === "19:00" && p.mins === 60 && p.ref === `routine:${rid}:${p.period.slice(2)}`),
+      `반복을 만들면 2주치가 하루 계획에 들어가요 (${ps.length}개 · ${days(ps)})`);
+    r = await call("a", "POST", "/plans/routines", { text: "x", days: [], start: "19:00" }); ok(r.status === 400, "routines: 요일 없이 만들면 400");
+    await call("a", "GET", "/plans/routines"); r = await call("a", "GET", "/plans/routines");
+    ps = await dayPlans("반복 영어 회화");
+    const st = r.data.routines.find((x) => x.id === rid)?.stats;
+    ok(ps.length === want([1, 2, 4]).length && new Set(ps.map((p) => p.period)).size === ps.length && st && st.week && st.rate8 && st.byDow.length === 3 && st.streak === 0 && st.next === want([1, 2, 4])[0],
+      `같은 날 두 번 들어가지 않아요 (${ps.length}개 · 다음 ${st?.next})`);
+    // 하루 지우기 → 반복을 고쳐 다시 채워도 그날은 비어 있어요
+    const fut = want([1, 2, 4]).filter((d) => d > today), victim = fut[1], vp = ps.find((p) => p.period === "D:" + victim);
+    await call("a", "DELETE", "/plans/" + vp.id);
+    r = await call("a", "PATCH", "/plans/routines/" + rid, { mins: 45 });
+    ps = await dayPlans("반복 영어 회화");
+    const skip = d1(`SELECT COUNT(*) AS n FROM routine_skips WHERE routine_id = '${rid}' AND day = '${victim}'`)[0].n;
+    ok(r.status === 200 && !ps.some((p) => p.period === "D:" + victim) && ps.filter((p) => p.period > "D:" + today).every((p) => p.mins === 45) && skip === 1,
+      `하루를 지우면 그날만 빠지고 다시 생기지 않아요 (${victim} 빠짐 · 남은 ${ps.length}개)`);
+    // 끄기: 끝낸 건 남고 앞날 안 한 것만 빠져요 → 다시 켜면 채워져요
+    const keep = ps.find((p) => p.period > "D:" + today);
+    await call("a", "PATCH", "/plans/" + keep.id, { done: true });
+    r = await call("a", "PATCH", "/plans/routines/" + rid, { active: false });
+    const offPs = await dayPlans("반복 영어 회화");
+    r = await call("a", "PATCH", "/plans/routines/" + rid, { active: true });
+    const onPs = await dayPlans("반복 영어 회화");
+    ok(offPs.filter((p) => p.period > "D:" + today).map((p) => p.id).join() === keep.id && onPs.length === ps.length && r.data.routine.active === true && r.data.routine.stats.week.total >= 1,
+      `끄면 앞날 안 한 것만 빠지고 지난 기록은 남아요 (끔 ${offPs.length}개 → 켬 ${onPs.length}개)`);
+    // 시각 바꾸기
+    r = await call("a", "PATCH", "/plans/routines/" + rid, { start: "20:30" });
+    ps = await dayPlans("반복 영어 회화");
+    ok(r.status === 200 && ps.filter((p) => p.period > "D:" + today && !p.done).every((p) => p.start === "20:30") && ps.find((p) => p.id === keep.id)?.start === "19:00",
+      "시각을 바꾸면 앞날 것이 새 시각으로 바뀌어요");
+    // 남의 반복
+    const b1 = await call("b", "PATCH", "/plans/routines/" + rid, { start: "06:00" }), b2 = await call("b", "DELETE", "/plans/routines/" + rid), bl = await call("b", "GET", "/plans/routines");
+    ok(b1.status === 403 && b2.status === 403 && !(bl.data.routines || []).some((x) => x.id === rid), "남의 반복은 고칠 수 없어요");
+    // 시간표 계획으로 만들기
+    const tom = add(today, 1), pl = (await call("a", "POST", "/plans", { scope: "day", period: "D:" + tom, text: "반복 시험 독서", start: "07:30", mins: 40 })).data.plan;
+    r = await call("a", "POST", "/plans/routines", { from_plan: pl.id });
+    const rid2 = r.data?.routine?.id; made.push(rid2);
+    ps = await dayPlans("반복 시험 독서");
+    const again = await call("a", "POST", "/plans/routines", { from_plan: pl.id });
+    ok(r.status === 201 && r.data.routine.days.join() === String(dow(tom)) && days(ps) === want([dow(tom)]).filter((d) => d >= tom).join() && ps[0].id === pl.id && ps.every((p) => p.start === "07:30" && p.mins === 40) && again.status === 409,
+      `시간표 계획으로 반복을 만들어요 (${days(ps)})`);
+    // 앞날 계획으로 만들면 그날부터 (그 앞 주는 비워 둬요) · 반복 범위 밖 길이(12시간)는 600분으로
+    const far = add(today, 9), fp = (await call("a", "POST", "/plans", { scope: "day", period: "D:" + far, text: "반복 먼 근무", start: "09:00", mins: 720 })).data.plan;
+    r = await call("a", "POST", "/plans/routines", { from_plan: fp.id }); made.push(r.data?.routine?.id);
+    ps = await dayPlans("반복 먼 근무");
+    ok(r.status === 201 && r.data.routine.mins === 600 && days(ps) === far && ps[0].id === fp.id, `앞날 계획으로 만들면 그날부터 채워요 (${days(ps)} · ${r.data?.routine?.mins}분)`);
+    // 지운 회차를 되돌리기(⌘Z = 같은 글로 다시 만들기 + ref) → 반복과 다시 이어지고 '지운 날' 표시도 떼요
+    const back = (await dayPlans("반복 영어 회화")).find((p) => p.period > "D:" + today && !p.done);
+    await call("a", "DELETE", "/plans/" + back.id);
+    const sk1 = d1(`SELECT COUNT(*) AS n FROM routine_skips WHERE routine_id = '${rid}' AND day = '${back.period.slice(2)}'`)[0].n;
+    const re = (await call("a", "POST", "/plans", { scope: "day", period: back.period, text: back.text, start: back.start, mins: back.mins, ref: back.ref })).data.plan;
+    const re2 = (await call("a", "POST", "/plans", { scope: "day", period: back.period, text: back.text, start: back.start, mins: back.mins, ref: back.ref })).data.plan;
+    const bad = (await call("b", "POST", "/plans", { scope: "day", period: back.period, text: "반복 남의 ref", start: "10:00", mins: 10, ref: back.ref })).data.plan;
+    const sk2 = d1(`SELECT COUNT(*) AS n FROM routine_skips WHERE routine_id = '${rid}' AND day = '${back.period.slice(2)}'`)[0].n;
+    await call("a", "DELETE", "/plans/" + re2.id); await call("b", "DELETE", "/plans/" + bad.id);
+    ok(sk1 === 1 && re.ref === back.ref && sk2 === 0 && re2.ref === null && bad.ref === null, `지운 회차를 되돌리면 반복과 다시 이어져요 (지운 날 ${sk1} → ${sk2} · 두 번째 ${re2.ref} · 남의 것 ${bad.ref})`);
+    // 알림: 오늘 12:00 반복 → 12:00 에 알람 → 받아 가면 한 번만
+    r = await call("a", "POST", "/plans/routines", { text: "반복 알림 점심", days: [dow(today)], start: "12:00", mins: 30 }); made.push(r.data?.routine?.id);
+    const noon = Date.parse(`${today}T12:00:00Z`) - 9 * 3600e3;
+    // 반복 회차가 많아도(D1 묶음 값 100개 한도) 알람이 멈추지 않게 — 반복 없는 가짜 회차 120개를 같이 둬요
+    d1(`INSERT INTO plans (id, user_id, scope, period, text, done, missed, start, mins, sort, created_at, updated_at, ref) VALUES ${Array.from({ length: 120 }, (_, i) => `('smk-rt-many-${i}', (SELECT id FROM users WHERE username = 't_a${tag}'), 'day', 'D:${today}', '반복 가짜 ${i}', 0, 0, '12:00', 10, 0, 0, 0, 'routine:fake${i}:${today}')`).join(",")}`);
+    const take = (dev) => call("a", "POST", "/plans/routines/take", { endpoint: dev });
+    const t1 = await call("a", "POST", `/plans/routines/run?now=${noon}`), take1 = await take("https://push.example/mac"), take2 = await take("https://push.example/mac"), takeP = await take("https://push.example/phone"), t2 = await call("a", "POST", `/plans/routines/run?now=${noon}`);
+    const n1 = (take1.data.notices || []).find((x) => x.title === "반복 알림 점심");
+    ok(t1.status === 200 && t1.data.sent >= 1 && n1?.body === "지금 시작 · 12:00 · 30분" && n1.url === `/#/calendar/${today}` && !(take2.data.notices || []).length && t2.data.sent === 0 && !(take1.data.notices || []).some((x) => x.title === "반복 시험 독서" || /^반복 가짜/.test(x.title)),
+      `알림 시각이 된 반복만 한 번 알려요 (${take1.data.notices?.length}개 → ${take2.data.notices?.length}개 · 가짜 회차 120개와 같이)`);
+    ok((takeP.data.notices || []).some((x) => x.title === "반복 알림 점심"), `폰과 맥에 한 번씩 알려요 (맥 ${take1.data.notices?.length} → 맥 다시 ${take2.data.notices?.length} · 폰 ${takeP.data.notices?.length})`);
+    r = await call("a", "DELETE", "/plans/routines/" + rid);
+    ps = await dayPlans("반복 영어 회화");
+    const remake = await call("a", "POST", "/plans/routines", { from_plan: keep.id }); made.push(remake.data?.routine?.id);
+    ok(r.status === 200 && ps.map((p) => p.id).join() === keep.id && ps[0].ref === null && remake.status === 201, `반복을 지우면 남은 계획은 보통 계획이 돼요 (남은 ${ps.length}개 · ref ${ps[0]?.ref} · 다시 반복으로 ${remake.status})`);
+  } finally {
+    for (const id of made) if (id) await call("a", "DELETE", "/plans/routines/" + id);
+    d1("DELETE FROM plans WHERE text LIKE '반복 %' AND user_id IN (SELECT id FROM users WHERE username IN ('t_a" + tag + "', 't_b" + tag + "'))");
+  }
+});
+
 await section("plan-patterns", async () => {
   const D0 = "2031-03-07", day = (n) => new Date(Date.parse(D0) + n * 864e5).toISOString().slice(0, 10), TOM = day(1);
   const uid = (await call("a", "GET", "/me")).data.user.id, t = Date.now(), q = (v) => (v == null ? "NULL" : `'${v}'`);

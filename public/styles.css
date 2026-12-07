@@ -2140,6 +2140,49 @@ a.btn { text-decoration: none; }
 .gl-add .select { flex: none; width: auto; border: 0; background: transparent; box-shadow: none; color: var(--ink-3); font-size: var(--fs-sm); }
 @media (max-width: 720px) { .gl-title { font-size: 34px; } .gl { padding: 8px 0 40px; } .gl-del, .gl-item .prio[data-p=""] { opacity: 1; } }
 
+/* 반복 (#/routines) — 카드: 이름 · 요일 시각 · 켜기 스위치 / 이번 주 · 8주 · 연속 · 요일별 막대 */
+.rt { max-width: 680px; margin: 0 auto; padding: 18px 8px 60px; display: grid; gap: 18px; }
+.rt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rt-card { display: grid; gap: 12px; padding: 14px; border-radius: 16px; background: var(--lg-fill); border: 1px solid var(--lg-edge); box-shadow: var(--lg-top); transition: background .15s var(--ease), border-color .15s var(--ease), opacity .2s var(--ease); }
+.rt-card:hover { background: var(--lg-fill-hi); border-color: var(--lg-edge-hi); }
+.rt-card.off .rt-main, .rt-card.off .rt-stats { opacity: .5; }
+.rt-top { display: flex; align-items: center; gap: 10px; }
+.rt-main { flex: 1; min-width: 0; display: grid; gap: 3px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rt-name { font-size: var(--fs-xl); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.rt-when { font: 500 var(--fs-sm) var(--font); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rt-next { font-size: var(--fs-xs); color: var(--ink-3); }
+.rt-on { flex: none; }
+.rt-on input:checked + span { background: var(--sys-green); }
+.rt-stats { display: flex; align-items: flex-end; gap: 22px; }
+.rt-s { display: grid; gap: 2px; }
+.rt-s b { font: 600 var(--fs-2xl) var(--mono); color: var(--ink); line-height: 1; }
+.rt-s b small { font-size: .55em; color: var(--ink-3); margin-left: 1px; }
+.rt-s span { font-size: var(--fs-xs); color: var(--ink-3); }
+.rt-dow { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; gap: 6px; align-items: flex-end; }
+.rt-dow li { display: grid; justify-items: center; gap: 4px; font-size: var(--fs-2xs); color: var(--ink-3); }
+.rt-dow i { position: relative; width: 10px; height: 30px; border-radius: 4px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.rt-dow i::after { content: ""; position: absolute; inset: auto 0 0 0; height: var(--v); border-radius: 4px; background: var(--sys-green); }
+.rt-dow li.none i::after { display: none; }
+:root[data-theme="light"] .rt-dow i { background: rgba(0, 0, 0, .07); }
+.rt-form { display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--lg-fill); border: 1px solid var(--lg-edge); box-shadow: var(--lg-top); }
+.rt-card.editing { padding: 0; background: none; border: 0; box-shadow: none; }
+.rt-card.editing .rt-form { border-color: var(--lg-edge-hi); }
+.rt-text { font-size: var(--fs-xl); padding: 10px 12px; }
+.rt-days { display: flex; gap: 6px; flex-wrap: wrap; }
+.rt-day { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--lg-edge); background: rgba(255, 255, 255, .04); color: var(--ink-2); font: 600 var(--fs-md) var(--font); cursor: pointer; transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease); }
+.rt-day:hover { border-color: var(--lg-edge-hi); }
+.rt-day[aria-pressed="true"] { background: var(--ink); color: var(--on-ink, #000); border-color: var(--ink); }
+.rt-day:focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
+.rt-opts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rt-opts .input, .rt-opts .select { width: auto; font-size: var(--fs-md); padding: 8px 10px; }
+.rt-acts { margin-left: auto; display: flex; gap: 6px; }
+@media (max-width: 720px) {
+  .rt { padding: 8px 0 40px; }
+  .rt-stats { flex-wrap: wrap; gap: 16px; }
+  .rt-dow { margin-left: 0; }
+  .rt-acts { margin-left: 0; width: 100%; } .rt-acts .btn { flex: 1; padding: 10px; }
+}
+
 /* 하루 점수: 미리보기 막대 */
 .gl-trend .tb.pre { fill: transparent; stroke: rgba(255, 255, 255, .45); stroke-dasharray: 2 2; }
 .sc-leg .lg-b.pre { background: transparent; border: 1px dashed rgba(255, 255, 255, .5); }

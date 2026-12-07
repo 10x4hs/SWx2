@@ -68,6 +68,7 @@ import { PRIOS, PRIO_RANK, prioSelect, prioPill, openPrioDrop, hoursPill, openHo
 export { PRIOS };
 // 끝 시각 글자 — 자정을 넘으면 "→ 00:10" (다음 날 시각)
 const endLab = (e) => (e > 1440 ? `→ ${toTime(e - 1440)}` : toTime(e));
+const isRoutine = (p) => /^routine:/.test(p.ref || ""); // 반복 일정이 넣은 계획 (src/routines.js · ↻ 표시)
 const span2 = (start, e) => (e > 1440 ? `${start} ${endLab(e)}` : `${start}–${toTime(e)}`);
 const longDate = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일`;
 function relDay(k, tk) {
@@ -310,7 +311,7 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
       const narrow = (frac < 0.5 ? " narrow xnarrow" : frac < 1 ? " narrow" : "") + (frac < 1 && c + span === n ? " edge-r" : "");
       return `<div class="block ${status(p)}${size}${narrow}${sel(p.id)}" data-p="${p.priority || ""}" data-s="${s}" data-e="${e}" title="${esc(tipOf(p, s, e))}" style="${pos(top, h, c, n, span)}" data-id="${esc(p.id)}">
         <input type="checkbox" class="check" data-toggle="${esc(p.id)}" ${p.done ? "checked" : ""} aria-label="${esc(p.text)} 완료">${missBtn(p)}
-        <div class="txt"><span data-edit="${esc(p.id)}"${h >= 90 ? ` style="--lc:${Math.floor((h - 34) / 18)}"` : ""}>${esc(p.text)}</span>${p.auto_focus && !p.done ? `<span class="af-tag" title="${esc(p.start)}에 집중 모드가 저절로 켜져요">◎ 자동 집중 ${hm(p.auto_focus)}</span>` : ""}${h < 50 ? `<span class="when-i">${esc(span2(p.start, e))} · ${hm(e - s)}</span>` : ""}${h >= 50 ? `<span class="when">${esc(span2(p.start, e))} · ${hm(e - s)}${p.focus_mins > 0 ? ` · 집중 ${hm(p.focus_mins)}` : ""}</span>` : ""}</div>
+        <div class="txt"><span data-edit="${esc(p.id)}"${h >= 90 ? ` style="--lc:${Math.floor((h - 34) / 18)}"` : ""}>${esc(p.text)}</span>${isRoutine(p) ? `<span class="rt-tag" title="매주 반복" aria-label="반복">↻</span>` : ""}${p.auto_focus && !p.done ? `<span class="af-tag" title="${esc(p.start)}에 집중 모드가 저절로 켜져요">◎ 자동 집중 ${hm(p.auto_focus)}</span>` : ""}${h < 50 ? `<span class="when-i">${esc(span2(p.start, e))} · ${hm(e - s)}</span>` : ""}${h >= 50 ? `<span class="when">${esc(span2(p.start, e))} · ${hm(e - s)}${p.focus_mins > 0 ? ` · 집중 ${hm(p.focus_mins)}` : ""}</span>` : ""}</div>
         ${playBtn(p)}
         <button class="icon-btn sm" type="button" data-later="${esc(p.id)}" aria-label="다음 날로 미루기" title="다음 날로 미루기">${icon.later(14)}</button>
         <button class="icon-btn sm" type="button" data-del="${esc(p.id)}" aria-label="삭제">${icon.x(14)}</button>${moreBtn(p.text)}
@@ -647,12 +648,18 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
     const p = S.plans?.find((x) => x.id === b.dataset.id); if (!p) return;
     openMenu(e, {
       title: `${span2(p.start, toMin(p.start) + (p.mins || 30))} · ${p.text}`,
-      items: [{ k: "edit", label: "편집", hint: "이름 · 시각 · 길이" }, { k: "done", label: p.done ? "끝냄 되돌리기" : "끝냄" }, { k: "miss", label: p.missed ? "못함 되돌리기" : "못함", danger: !p.missed }, { k: "prio", prio: p.priority || "" }, ...(p.start && !p.done ? [{ sep: true }, { k: "focus", on: !!p.auto_focus, start: p.start, mins: p.auto_focus, max: p.mins || 30, onFocus: ({ on, mins }) => setFocus(p, on ? mins : null) }] : []), { sep: true }, { k: "later", label: "다음 날로 미루기" }, { k: "del", label: "삭제", danger: true }],
+      items: [{ k: "edit", label: "편집", hint: "이름 · 시각 · 길이" }, { k: "done", label: p.done ? "끝냄 되돌리기" : "끝냄" }, { k: "miss", label: p.missed ? "못함 되돌리기" : "못함", danger: !p.missed }, { k: "prio", prio: p.priority || "" }, ...(p.start && !p.done ? [{ sep: true }, { k: "focus", on: !!p.auto_focus, start: p.start, mins: p.auto_focus, max: p.mins || 30, onFocus: ({ on, mins }) => setFocus(p, on ? mins : null) }] : []), { sep: true }, ...(isRoutine(p) ? [{ k: "routine", label: "반복 설정" }] : p.start ? [{ k: "repeat", label: "매주 반복으로" }] : []), { k: "later", label: "다음 날로 미루기" }, { k: "del", label: "삭제", danger: true }],
       onPick: async (k, v) => {
         if (k === "edit") { S.editId = p.id; S.editSlot = p.start; S.form = null; drawGrid(); return; }
         if (k === "done") return toggle(p.id, !p.done);
         if (k === "miss") return setMissed(p.id, !p.missed);
         if (k === "prio") { const old = p.priority; p.priority = v || null; drawAll(); try { await api.updatePlan(p.id, { priority: p.priority }); pu.patched(p.id, { priority: old }, { priority: p.priority }, "우선순위"); changed("plans"); } catch (ex) { p.priority = old; drawAll(); toast(ex.message, "err"); } return; }
+        if (k === "repeat") { // 이 계획을 매주 이 요일 · 이 시각 반복으로 (앞으로 2주치가 시간표에 들어가요)
+          askPush();
+          try { const { routine } = await api.addRoutine({ from_plan: p.id }); p.ref = `routine:${routine.id}:${key.slice(2)}`; drawAll(); changed("plans"); toast(`매주 ${"일월화수목금토"[routine.days[0]]}요일 ${routine.start}에 반복해요.`); } catch (ex) { toast(ex.message, "err"); }
+          return;
+        }
+        if (k === "routine") { location.hash = "#/routines"; return; }
         if (k === "later") { const next = "D:" + ymd(addDays(date, 1)); try { await api.updatePlan(p.id, { period: next }); pu.patched(p.id, { period: key, missed: p.missed }, { period: next, missed: 0 }, "다음 날로 미루기"); S.plans = S.plans.filter((x) => x.id !== p.id); drawAll(); toast("다음 날로 미뤘어요."); changed("plans"); } catch (ex) { toast(ex.message, "err"); } return; }
         if (k === "del") { const keep = S.plans; S.plans = S.plans.filter((x) => x.id !== p.id); drawAll(); try { await api.deletePlan(p.id); pu.deleted(p, "계획 지우기"); changed("plans"); toast(`삭제했어요 · ${MOD}Z 되돌리기`); } catch (ex) { S.plans = keep; drawAll(); toast(ex.message, "err"); } }
       },

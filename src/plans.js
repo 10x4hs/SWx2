@@ -3,6 +3,7 @@ import { fail, json, body, now, uid, str, dayParam, yearParam } from "./http.js"
 import { PEERS } from "./teams.js";
 import { focusKick } from "./hub.js";
 import { registerBoard, boardFields, syncDone, outPlan } from "./board.js";
+import { parseRef } from "./lib/routines.js";
 
 const PERIOD_RE = {
   year: /^Y:\d{4}$/,
@@ -87,8 +88,17 @@ export function registerPlans(on) {
     if (b.scope === "day") checkSlot(b, p);
     boardFields(b, p); // 보드: 칸 · 프로젝트 · 마감일 · 작은 할 일 · 메모 · 순서 (없으면 예전 그대로)
     if (p.status === "done") { p.done = 1; p.done_at = now(); }
-    await env.DB.prepare("INSERT INTO plans (id, user_id, scope, period, text, done, done_at, start, mins, color, priority, sort, created_at, updated_at, status, project, due, subtasks, note, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(p.id, p.user_id, p.scope, p.period, p.text, p.done, p.done_at, p.start, p.mins, p.color, p.priority, p.sort, p.created_at, p.updated_at, p.status, p.project, p.due, p.subtasks, p.note, p.group_id).run();
+    // 반복 회차를 지웠다 되돌리기(⌘Z): 내 반복이 아직 있고 그 회차가 비어 있으면 ref 를 다시 달고 '지운 날' 표시를 떼요
+    const rr = b.scope === "day" && typeof b.ref === "string" ? parseRef(b.ref) : null;
+    p.ref = null;
+    if (rr) {
+      const [mine, taken] = await env.DB.batch([env.DB.prepare("SELECT 1 FROM routines WHERE id = ? AND user_id = ?").bind(rr.id, user.id), env.DB.prepare("SELECT 1 FROM plans WHERE user_id = ? AND ref = ?").bind(user.id, b.ref)]);
+      if (mine.results.length && !taken.results.length) p.ref = b.ref;
+    }
+    const ins = env.DB.prepare("INSERT INTO plans (id, user_id, scope, period, text, done, done_at, start, mins, color, priority, sort, created_at, updated_at, status, project, due, subtasks, note, group_id, ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(p.id, p.user_id, p.scope, p.period, p.text, p.done, p.done_at, p.start, p.mins, p.color, p.priority, p.sort, p.created_at, p.updated_at, p.status, p.project, p.due, p.subtasks, p.note, p.group_id, p.ref);
+    if (p.ref) await env.DB.batch([ins, env.DB.prepare("DELETE FROM routine_skips WHERE routine_id = ? AND day = ?").bind(rr.id, rr.day)]);
+    else await ins.run();
     return json({ plan: outPlan(p) }, 201);
   });
 
@@ -140,7 +150,9 @@ export function registerPlans(on) {
   });
 
   on("DELETE", "/plans/:id", async ({ env, user, params }) => {
-    await ownPlan(env, params.id, user);
+    const p = await ownPlan(env, params.id, user), r = parseRef(p.ref);
+    // 반복 일정의 하루를 지우면 그날을 기억해서, 반복을 고쳐 다시 채워도 그날은 비워 둬요 (src/routines.js)
+    if (r) await env.DB.prepare("INSERT OR IGNORE INTO routine_skips (routine_id, day) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM routines WHERE id = ? AND user_id = ?)").bind(r.id, r.day, r.id, user.id).run();
     await env.DB.prepare("DELETE FROM plans WHERE id = ?").bind(params.id).run();
     return json({ ok: true });
   });
