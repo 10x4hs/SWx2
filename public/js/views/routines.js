@@ -20,8 +20,9 @@ const clock = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${Stri
 const same = (a, b) => a.length === b.length && b.every((d) => a.includes(d));
 const dayLabel = (days) => (days.length === 7 ? "매일" : same(days, [1, 2, 3, 4, 5]) ? "평일" : same(days, [0, 6]) ? "주말" : WEEK.filter((d) => days.includes(d)).map((d) => DOW[d]).join(" · "));
 const nextLabel = (day) => { const d = new Date(day + "T00:00:00Z"); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${DOW[d.getUTCDay()]})`; };
-const kstDow = () => new Date(Date.now() + 9 * 3600e3).getUTCDay();
-const nextHour = () => clock(Math.min(23 * 60, (new Date().getHours() + 1) * 60));
+const kst = () => new Date(Date.now() + 9 * 3600e3); // 서버가 KST 로 채우고 알려요 — 기본 요일 · 시각도 KST 로
+const kstDow = () => kst().getUTCDay();
+const nextHour = () => clock(Math.min(23 * 60, (kst().getUTCHours() + 1) * 60));
 
 export function mount(root, ctx) {
   const S = { list: null, edit: null, busy: false };

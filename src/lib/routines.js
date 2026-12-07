@@ -33,6 +33,8 @@ export function fillDays({ mask, from, filledTo = null, today, skips = new Set()
   return { days, to: filledTo && filledTo > end ? filledTo : end };
 }
 export const refOf = (id, day) => `routine:${id}:${day}`;
+/** ref 가 prefix 로 시작하는 줄의 범위 [lo, hi) — 'ref >= lo AND ref < hi' 로 plans_user_ref 색인을 타요 (prefix 마지막 글자 + 1 이 hi) */
+export const refRange = (prefix) => [prefix, prefix.slice(0, -1) + String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)];
 export function parseRef(ref) {
   const m = /^routine:([\w-]{1,40}):(\d{4}-\d{2}-\d{2})$/.exec(ref || "");
   return m && DAY_RE.test(m[2]) ? { id: m[1], day: m[2] } : null;
@@ -84,6 +86,12 @@ export function dueNotices(rows, sent, now) {
     }
   }
   return { due: due.sort((a, b) => a.at - b.at), next: future.length ? Math.min(...future) : null };
+}
+/** 같은 반복 · 같은 날의 회차가 여럿이면(미루기 · 넘기기) 하나만 — 그날 제 회차(own)가 먼저. rows: [{ rid, day, own, … }] */
+export function oneEach(rows) {
+  const pick = new Map();
+  for (const r of rows) { const k = `${r.rid}:${r.day}`, o = pick.get(k); if (!o || (r.own && !o.own)) pick.set(k, r); }
+  return [...pick.values()];
 }
 export const noticeText = ({ kind, text, start, mins, remind }) => ({
   title: text,

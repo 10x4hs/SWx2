@@ -298,7 +298,8 @@ self.addEventListener("push", (event) => {
     // 반복 일정 (src/routines.js · RoomHub 알람): 정각 · 미리 알림을 한 번씩 꺼내 띄워요. 맨 먼저 — 자동 집중은 꺼내 가지 않아서 같이 와도 남아요
     let shown = 0;
     try {
-      const r = await fetch("/api/plans/routines/take", { method: "POST", headers: { "x-trio": "1" }, credentials: "include" });
+      const sub = await self.registration.pushManager.getSubscription().catch(() => null); // 기기마다 한 번씩 받아 가요 (폰 · 맥 둘 다)
+      const r = await fetch("/api/plans/routines/take", { method: "POST", headers: { "x-trio": "1", "content-type": "application/json" }, credentials: "include", body: JSON.stringify({ endpoint: sub?.endpoint || "" }) });
       const list = r.ok ? (await r.json()).notices || [] : [];
       for (const x of list) await self.registration.showNotification(x.title, { body: x.body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: x.tag, renotify: true, data: { url: x.url } });
       shown = list.length;

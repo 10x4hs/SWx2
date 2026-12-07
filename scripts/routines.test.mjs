@@ -1,7 +1,7 @@
 // node --test scripts/routines.test.mjs — 반복 일정 계산 (src/lib/routines.js): 채울 날 · 기록 · 알림 시각 (서버 없이 도는 단위 검사)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { toMask, fromMask, fillDays, refOf, parseRef, routineStats, dueNotices, noticeText, isFutureUndone, cleanRoutine, HORIZON } from "../src/lib/routines.js";
+import { toMask, fromMask, fillDays, refOf, parseRef, refRange, routineStats, dueNotices, noticeText, isFutureUndone, cleanRoutine, oneEach, HORIZON } from "../src/lib/routines.js";
 
 // 기준: 2026-12-04 (금)
 const TODAY = "2026-12-04";
@@ -136,4 +136,101 @@ test("cleanRoutine: 입력 검사", () => {
   assert.deepEqual(cleanRoutine({ start: "20:30" }, { partial: true }), { ok: true, value: { start: "20:30" } });
   assert.deepEqual(cleanRoutine({ days: [0] }, { partial: true }).value, { mask: 1 });
   assert.equal(cleanRoutine({ days: [] }, { partial: true }).error, "요일을 하나 이상 골라 주세요.");
+});
+
+// ---------- 경계 · 빈틈 (변이 검사에서 살아남던 것) ----------
+test("채운 끝 날이 2주 뒤보다 멀면 그대로 둬요", () => {
+  assert.deepEqual(fillDays({ mask: MON_TUE_THU, from: TODAY, filledTo: "2026-12-30", today: TODAY }), { days: [], to: "2026-12-30" });
+});
+
+test("ref 의 날짜는 진짜 날짜만", () => {
+  for (const ok of ["2026-01-05", "2026-10-31", "2026-12-19", "2026-12-20", "2026-12-09", "2026-11-30"]) assert.deepEqual(parseRef(`routine:r1:${ok}`), { id: "r1", day: ok }, ok);
+  for (const bad of ["2026-00-10", "2026-13-10", "2026-12-00", "2026-12-32", "2026-12-40", "2026-1a-10"]) assert.equal(parseRef(`routine:r1:${bad}`), null, bad);
+  assert.equal(parseRef("xroutine:abc:2026-12-07"), null, "앞에 다른 글자");
+  assert.equal(parseRef("routine:abc:2026-12-07x"), null, "뒤에 다른 글자");
+  assert.equal(parseRef("routine:" + "a".repeat(41) + ":2026-12-07"), null, "id 는 40자까지");
+});
+
+test("기록: 8주 첫날 · 일요일 · 미리 끝낸 앞날 · 순서 섞인 다음 차례", () => {
+  // 8주 첫날(오늘 − 55일 = 10/10)은 넣고 그 전날은 빼요
+  let s = routineStats([inst("2026-10-10", 1), inst("2026-10-09", 1)], { today: TODAY, mask: toMask([5, 6]) });
+  assert.deepEqual(s.rate8, { done: 1, total: 1, pct: 100 });
+  // 이번 주 일요일(12/6)도 이번 주
+  s = routineStats([inst("2026-12-06", 0), inst("2026-12-07", 0)], { today: TODAY, mask: toMask([0, 1]) });
+  assert.deepEqual(s.week, { done: 0, total: 1 });
+  // 앞날 회차를 미리 끝냈어도 달성률 · 연속에는 그날이 와야 들어가요
+  s = routineStats([inst("2026-12-03", 0), inst("2026-12-07", 1)], { today: TODAY, mask: toMask([1, 4]) });
+  assert.deepEqual(s.rate8, { done: 0, total: 1, pct: 0 }); assert.equal(s.streak, 0);
+  // 다음 차례는 날짜 순서로 가장 이른 것
+  assert.equal(routineStats([inst("2026-12-10"), inst("2026-12-07"), inst("2026-12-08")], { today: TODAY, mask: MON_TUE_THU }).next, "2026-12-07");
+});
+
+test("알림 경계: 20초 일찍 · 10분 늦게 · 여러 개는 시각 순서", () => {
+  const row = (id, start, remind = 0) => ({ plan_id: id, user_id: "u", day: TODAY, start, remind, text: id, mins: 30 });
+  const t0 = at(TODAY, "19:00");
+  assert.deepEqual(dueNotices([row("a", "19:00")], new Set(), t0 - 20e3).due.map((d) => d.kind), ["at"], "정각 20초 전까지는 보내요");
+  assert.deepEqual(dueNotices([row("a", "19:00")], new Set(), t0 - 21e3).due, [], "그보다 이르면 아직");
+  assert.deepEqual(dueNotices([row("a", "19:00")], new Set(), t0 + 10 * 60e3).due.map((d) => d.kind), ["at"], "10분 늦은 것까지는 보내요");
+  assert.deepEqual(dueNotices([row("a", "19:00")], new Set(), t0 + 10 * 60e3 + 1).due, [], "그보다 늦으면 안 보내요");
+  assert.deepEqual(dueNotices([row("a", "19:00", 10)], new Set(), t0 - 20e3).due.map((d) => d.kind), ["at"], "정각이 20초 안이면 미리 알림은 건너뛰어요");
+  assert.deepEqual(dueNotices([row("a", "19:00", 10)], new Set(), t0 - 21e3).due.map((d) => d.kind), ["pre"]);
+  const both = dueNotices([row("late", "19:00"), row("early", "18:55")], new Set(), t0);
+  assert.deepEqual(both.due.map((d) => [d.plan_id, d.at]), [["early", at(TODAY, "18:55")], ["late", t0]]);
+  assert.deepEqual(dueNotices([row("bad", "25:00")], new Set(), t0), { due: [], next: null }, "잘못된 시각은 건너뛰어요");
+});
+
+test("같은 날 같은 반복은 한 번만 알려요 (미룬 회차와 겹치면 그날 제 회차)", () => {
+  const moved = { rid: "r1", day: TODAY, own: false, plan_id: "moved" }, mine = { rid: "r1", day: TODAY, own: true, plan_id: "mine" }, other = { rid: "r2", day: TODAY, own: false, plan_id: "o" }, tom = { rid: "r1", day: "2026-12-05", own: true, plan_id: "t" };
+  assert.deepEqual(oneEach([moved, mine, other, tom]).map((r) => r.plan_id), ["mine", "o", "t"]);
+  assert.deepEqual(oneEach([mine, moved]).map((r) => r.plan_id), ["mine"]);
+  assert.deepEqual(oneEach([moved, { ...moved, plan_id: "moved2" }]).map((r) => r.plan_id), ["moved"], "둘 다 미룬 것이면 먼저 것");
+});
+
+test("알림 글 · 앞으로 할 회차: 빈 값", () => {
+  assert.deepEqual(noticeText({ kind: "at", text: "명상", start: "07:00", mins: null, remind: 0 }), { title: "명상", body: "지금 시작 · 07:00" });
+  assert.equal(isFutureUndone({ start: "21:00", done: 0, missed: 0 }, TODAY, "19:00"), false, "날짜 없는 줄은 빼지 않아요");
+});
+
+test("cleanRoutine: 경계 · 고칠 때 준 것만", () => {
+  assert.equal(cleanRoutine({ text: "x".repeat(200), days: [1], start: "19:00" }).value.text.length, 200);
+  assert.equal(cleanRoutine({ text: " 영어   회화\t반복 ", days: [1], start: "19:00" }).value.text, "영어 회화 반복", "빈칸은 하나로");
+  assert.equal(cleanRoutine({ text: "a", days: [1], start: "19:00", mins: 5 }).value.mins, 5);
+  assert.equal(cleanRoutine({ text: "a", days: [1], start: "19:00", mins: 600 }).value.mins, 600);
+  for (const bad of ["x19:00", "19:00x", "19:60"]) assert.equal(cleanRoutine({ text: "a", days: [1], start: bad }).error, "시각은 HH:MM 이에요.", bad);
+  assert.equal(cleanRoutine({ text: "a", days: [1] }).error, "시각은 HH:MM 이에요.", "시각이 없으면");
+  assert.deepEqual(cleanRoutine({ text: " 새 이름 " }, { partial: true }).value, { text: "새 이름" });
+  assert.deepEqual(cleanRoutine({ mins: 45 }, { partial: true }).value, { mins: 45 });
+  assert.deepEqual(cleanRoutine({ remind: 5 }, { partial: true }).value, { remind: 5 });
+  assert.deepEqual(cleanRoutine({}, { partial: true }).value, {});
+});
+
+// ---------- 속성 기반 (시드 고정 무작위 300번) ----------
+const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const ID = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+test("속성: ref 는 만들고 읽으면 그대로 · 범위는 그 앞부분만", () => {
+  const r = rng(20261207), pick = (s) => s[Math.floor(r() * s.length)], word = (n) => Array.from({ length: n }, () => pick(ID)).join("");
+  for (let i = 0; i < 300; i++) {
+    const id = word(1 + Math.floor(r() * 40)), day = new Date(Date.UTC(2000, 0, 1) + Math.floor(r() * 40000) * 864e5).toISOString().slice(0, 10);
+    assert.deepEqual(parseRef(refOf(id, day)), { id, day }, refOf(id, day));
+    const [lo, hi] = refRange(`routine:${id}:`), inside = refOf(id, day), other = refOf(word(1 + Math.floor(r() * 40)), day);
+    assert.ok(lo <= inside && inside < hi, inside);
+    assert.equal(lo <= other && other < hi, other.startsWith(`routine:${id}:`), other);
+    const [alo, ahi] = refRange("routine:");
+    assert.ok(alo <= inside && inside < ahi);
+    assert.ok(!("routine;" >= alo && "routine;" < ahi) && !("english:" + day >= alo && "english:" + day < ahi));
+  }
+});
+test("속성: 요일 비트는 되돌리면 같은 집합 · 채운 날은 늘 그 요일 · 2주 안 · 지운 날 밖", () => {
+  const r = rng(7);
+  for (let i = 0; i < 300; i++) {
+    const days = [0, 1, 2, 3, 4, 5, 6].filter(() => r() < 0.4), mask = toMask(days);
+    assert.deepEqual(fromMask(mask), days);
+    const today = new Date(Date.UTC(2026, 0, 1) + Math.floor(r() * 700) * 864e5).toISOString().slice(0, 10);
+    const add = (n) => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);
+    const skips = new Set([add(Math.floor(r() * 14))]), filledTo = r() < 0.5 ? null : add(Math.floor(r() * 20) - 3);
+    const { days: out, to } = fillDays({ mask, from: add(Math.floor(r() * 10) - 5), filledTo, today, skips });
+    for (const d of out) { assert.ok(days.includes(new Date(d + "T00:00:00Z").getUTCDay())); assert.ok(d >= today && d <= add(13) && !skips.has(d)); if (filledTo) assert.ok(d > filledTo); }
+    assert.deepEqual([...out].sort(), out); assert.equal(new Set(out).size, out.length);
+    assert.equal(to, filledTo && filledTo > add(13) ? filledTo : add(13));
+  }
 });

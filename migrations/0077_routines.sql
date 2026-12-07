@@ -32,7 +32,14 @@ CREATE TABLE IF NOT EXISTS routine_pushes (
   body TEXT NOT NULL,
   url TEXT NOT NULL,
   sent_at INTEGER NOT NULL,
-  seen_at INTEGER,
   PRIMARY KEY (plan_id, kind)
 );
-CREATE INDEX IF NOT EXISTS routine_pushes_user ON routine_pushes(user_id, seen_at);
+CREATE INDEX IF NOT EXISTS routine_pushes_user ON routine_pushes(user_id, sent_at);
+-- 기기마다 받아 간 알림 (dev = 푸시 구독 주소의 해시) — 폰 · 맥 둘 다 한 번씩 떠요. 이틀 지나면 크론이 지워요
+CREATE TABLE IF NOT EXISTS routine_seen (
+  plan_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  dev TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (plan_id, kind, dev)
+);
