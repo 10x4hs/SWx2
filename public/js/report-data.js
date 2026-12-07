@@ -29,13 +29,14 @@ export function isoWeekOf(day) {
 }
 
 // ---------- 분야: 보드 프로젝트가 먼저, 없으면 이름으로 ----------
+//   영어는 단어 경계(\b)로 — 'workout' 이 일(work)로, 'brunch' 가 운동(run)으로 가지 않게. 위에서부터 먼저 맞는 쪽 (구체적인 것 먼저)
 export const CATS = [
-  ["수업 · 시험", /^(period|exam|class|lecture)\b|교시|수업|시험\s?(\d|날)|중간고사|기말고사/i],
-  ["코딩 · 일", /cod|vibe|dev|개발|프로젝트|project|meeting|회의|미팅|업무|work|deploy|배포|hackathon|highthon|vertas/i],
-  ["운동", /gym|운동|run|러닝|헬스|수영|swim|\bp\.?e\b|체육|yoga|요가|스트레칭|walk|산책/i],
-  ["공부", /stud|공부|math|수학|english|영어|korean|국어|science|과학|read|읽|독서|newsletter|강의|review|리뷰|논문|문제|단어|exam prep/i],
-  ["잠", /^sleep|^잠\b|수면|낮잠|nap/i],
-  ["생활 · 쉼", /lunch|dinner|breakfast|meal|식사|점심|저녁|아침|밥|shower|샤워|break|쉬|휴식|laundry|빨래|clean|청소|ready|packing|준비|roll call|music|음악/i],
+  ["수업 · 시험", /^(period|exam|class|lecture)\b(?!\s*prep)|교시|수업|시험\s?(\d|날)|중간고사|기말고사/i],
+  ["잠", /^(sleep|nap)\b|^잠(\s|$)|수면|낮잠/i], // 한글은 \b 로 끊기지 않아요 (\w 가 아니라서) — 공백이나 끝으로
+  ["운동", /\b(gym|workout|run|running|jog|swim|swimming|yoga|walk|stretch|stretching|p\.?e\.?)\b|운동|러닝|헬스|수영|체육|요가|스트레칭|산책/i],
+  ["공부", /\b(stud(y|ying)|homework|math|english|korean|science|read|reading|newsletter|lecture|review|paper|exam prep)\b|공부|숙제|수학|영어|국어|과학|읽기|독서|강의|리뷰|논문|문제|단어/i],
+  ["코딩 · 일", /\b(cod(e|ing)|vibecoding|dev|project|meeting|work|deploy|hackathon|highthon|vertas)\b|vibecod|개발|프로젝트|회의|미팅|업무|배포/i],
+  ["생활 · 쉼", /\b(lunch|dinner|breakfast|brunch|meal|shower|break|breaking|laundry|clean|cleaning|ready|packing|roll call|music)\b|식사|점심|저녁|아침|밥|샤워|쉬|휴식|빨래|청소|준비|음악/i],
 ];
 export function catOf(text, project = null) {
   if (project && String(project).trim()) return String(project).trim();
@@ -45,10 +46,11 @@ export function catOf(text, project = null) {
 }
 
 /** 계획 하나의 결과: ok 끝냄 · miss 못함 · no 지났는데 안 함 · future 예정 */
+export const lenOf = (p) => (Number.isFinite(+p.mins) && +p.mins > 0 ? +p.mins : 30); // 길이가 비면 30분 (day.js · plan-clip 과 같게)
 export function resultOf(p, day, now) {
   if (p.done) return "ok";
   if (p.missed) return "miss";
-  const end = p.start ? toMin(p.start) + (p.mins || 0) : 24 * 60;
+  const end = p.start ? toMin(p.start) + lenOf(p) : 24 * 60;
   return day < now.day || (day === now.day && end <= now.min) ? "no" : "future";
 }
 
@@ -59,12 +61,12 @@ export function resultOf(p, day, now) {
  *   prevPlans: 지난주 하루 계획 · weekGoals · monthGoals: [{ text, done, priority }] · board: [{ text, status, due, done, project }] · cols: [{ id, name }]
  *   routines: [{ id, text, days:[0..6], start, mins, stats }] · nextPlans: 다음 주 하루 계획 · now: { day:"YYYY-MM-DD", min } (KST)
  */
-export function buildReport({ week, plans = [], prevPlans = [], weekGoals = [], monthGoals = [], board = [], cols = [], routines = [], nextPlans = [], now }) {
+export function buildReport({ week, plans = [], prevPlans = [], weekGoals = [], monthGoals = [], board = [], cols = [], routines = [], nextPlans = [], now, weekStart = -Infinity, weekEnd = Infinity }) {
   const byDay = new Map(week.days.map((d) => [d, []]));
   for (const p of plans) { const d = String(p.period || "").slice(2); if (byDay.has(d)) byDay.get(d).push(p); }
   const days = week.days.map((day, i) => {
     const all = byDay.get(day), timed = all.filter((p) => p.start).sort((a, b) => toMin(a.start) - toMin(b.start) || String(a.text).localeCompare(String(b.text)));
-    const rows = timed.map((p) => ({ start: p.start, end: clock(toMin(p.start) + (p.mins || 0)), mins: p.mins || 0, text: String(p.text || ""), res: resultOf(p, day, now), focus: Math.max(0, Math.round(+p.focus_mins || 0)), cat: catOf(p.text, p.project), routine: /^routine:/.test(p.ref || ""), prio: p.priority || null, overlap: false }));
+    const rows = timed.map((p) => ({ start: p.start, end: clock(toMin(p.start) + lenOf(p)), mins: lenOf(p), text: String(p.text || ""), res: resultOf(p, day, now), focus: Math.max(0, Math.round(+p.focus_mins || 0)), cat: catOf(p.text, p.project), routine: /^routine:/.test(p.ref || ""), prio: p.priority || null, overlap: false }));
     for (let a = 0; a < rows.length; a++) for (let b = a + 1; b < rows.length; b++) {
       const s1 = toMin(rows[a].start), s2 = toMin(rows[b].start);
       if (s2 >= s1 + rows[a].mins) break; // 시작 순서라 뒤는 더 늦어요
@@ -78,13 +80,13 @@ export function buildReport({ week, plans = [], prevPlans = [], weekGoals = [], 
   const rows = days.flatMap((d) => d.rows.map((r) => ({ ...r, day: d.day, dow: d.dow })));
   const n = sum(days, "n"), done = sum(days, "done"), doneMin = sum(days, "doneMin"), focusMin = sum(days, "focusMin");
   const prevRows = prevPlans.filter((p) => p.start), prevClosed = prevRows.filter((p) => p.done || p.missed || String(p.period).slice(2) < now.day);
-  const prevDone = prevRows.filter((p) => p.done), prevRate = prevClosed.length ? pct(prevDone.length, prevClosed.length) : null;
+  const prevDone = prevRows.filter((p) => p.done), prevDoneMin = prevDone.reduce((a, p) => a + lenOf(p), 0), prevRate = prevClosed.length ? pct(prevDone.length, prevClosed.length) : null;
   const rate = n ? pct(done, n) : null;
 
   // 분야 (끝낸 시간 · 잠은 따로 세지만 그래프에서는 빼지 않아요)
   const catMin = new Map(), prevCat = new Map();
   for (const r of rows) if (r.res === "ok") catMin.set(r.cat, (catMin.get(r.cat) || 0) + r.mins);
-  for (const p of prevDone) { const c = catOf(p.text, p.project); prevCat.set(c, (prevCat.get(c) || 0) + (p.mins || 0)); }
+  for (const p of prevDone) { const c = catOf(p.text, p.project); prevCat.set(c, (prevCat.get(c) || 0) + lenOf(p)); }
   const cats = [...catMin].map(([name, min]) => ({ name, min, prevMin: prevCat.get(name) || 0 })).sort((a, b) => b.min - a.min);
 
   // 시간대 × 요일 (끝낸 분 · 잠 빼고)
@@ -101,7 +103,7 @@ export function buildReport({ week, plans = [], prevPlans = [], weekGoals = [], 
   const order = [...cols.filter((c) => c.id !== "done").map((c) => c.id), "done"];
   if (!order.includes("todo") && !cols.length) order.unshift("todo");
   const boardCols = order.map((id) => {
-    const items = board.filter((p) => colOf(p) === id);
+    const items = board.filter((p) => colOf(p) === id && (id !== "done" || !p.done_at || (p.done_at >= weekStart && p.done_at < weekEnd)));
     return { id, name: colName.get(id) || (id === "done" ? "끝냄" : "할 일"), count: items.length, top: items.slice(0, 3).map((p) => ({ text: String(p.text || ""), due: p.due || null, late: !!(p.due && !p.done && p.due < now.day) })) };
   }).filter((c) => c.count || c.id !== "done");
   const routineRows = routines.map((r) => {
@@ -109,7 +111,8 @@ export function buildReport({ week, plans = [], prevPlans = [], weekGoals = [], 
     for (const d of week.days) {
       const dow = (new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7; // 0 = 월
       const inst = plans.find((p) => p.ref === `routine:${r.id}:${d}`);
-      per[dow] = !inst ? (r.days?.includes((dow + 1) % 7) ? "none" : "off") : inst.done ? "ok" : inst.missed || d < now.day ? "miss" : "future";
+      const res = inst && resultOf(inst, d, now);
+      per[dow] = !inst ? (r.days?.includes((dow + 1) % 7) ? "none" : "off") : res === "ok" ? "ok" : res === "future" ? "future" : "miss"; // 하루 표와 같은 판정 (지났는데 안 함 = 못함)
     }
     const w = Object.values(per), wk = w.filter((x) => x === "ok").length, wn = w.filter((x) => x === "ok" || x === "miss").length;
     return { text: String(r.text || ""), start: r.start, days: r.days || [], active: r.active !== false, per, week: `${wk}/${wn}`, r8: r.stats?.rate8?.pct ?? null, streak: r.stats?.streak ?? 0 };
@@ -130,12 +133,13 @@ export function buildReport({ week, plans = [], prevPlans = [], weekGoals = [], 
   if (often.length) facts.push(["자주 못한 일", often.slice(0, 3).map(([t, c]) => `${t} ×${c}`).join(" · "), "같은 이름으로 두 번 넘게 못했어요"]);
   const ov = rows.filter((r) => r.overlap).length;
   if (ov) facts.push(["같은 시각에 겹친 계획", `${ov}개`, "시간이 겹치게 잡힌 계획이에요"]);
-  if (rate != null && prevRate != null) facts.push(["지난주와 비교", `달성률 ${rate - prevRate >= 0 ? "+" : ""}${rate - prevRate}%p`, `끝낸 시간 ${doneMin - sum(prevDone, "mins") >= 0 ? "+" : "−"}${hm(Math.abs(doneMin - sum(prevDone, "mins")))}`]);
+  if (rate != null && prevRate != null) facts.push(["지난주와 비교", `달성률 ${rate - prevRate >= 0 ? "+" : ""}${rate - prevRate}%p`, `끝낸 시간 ${doneMin - prevDoneMin >= 0 ? "+" : "−"}${hm(Math.abs(doneMin - prevDoneMin))}`]);
 
-  const nextRows = nextPlans.filter((p) => p.start);
+  const nextRows = nextPlans.filter((p) => p.start).map((p) => ({ mins: lenOf(p) }));
   return {
-    week, now, days, rows, facts, heat, cats, routines: routineRows, board: boardCols,
-    totals: { n, all: rows.length, done, missed: sum(days, "missed"), rate, planMin: sum(days, "planMin"), doneMin, focusMin, prevRate, prevDoneMin: sum(prevDone, "mins"), loose: sum(days.map((d) => ({ x: d.loose.length })), "x") },
+    week, now, days, rows, facts, heat, cats, routines: routineRows, board: boardCols, past: now.day > week.days[6], // 지난 주면 보드의 남은 할 일은 '지금 상태'
+
+    totals: { n, all: rows.length, done, missed: sum(days, "missed"), rate, planMin: sum(days, "planMin"), doneMin, focusMin, prevRate, prevDoneMin, loose: sum(days.map((d) => ({ x: d.loose.length })), "x") },
     hasFocus: focusMin > 0,
     goals: { week: weekGoals.map(goal), month: monthGoals.map(goal) },
     upcoming: { n: nextRows.length, min: sum(nextRows, "mins") },
@@ -165,7 +169,7 @@ export function toMarkdown(r, { who = "" } = {}) {
   L.push("## 날마다 자세히", "");
   for (const d of r.days) {
     if (!d.all && !d.loose.length) continue;
-    L.push(`### ${d.dow}요일 ${md(d.day)} — ${d.done}/${d.n} 끝냄 · 계획 ${hmc(d.planMin)} · 끝냄 ${hmc(d.doneMin)}`, "");
+    L.push(`### ${d.dow}요일 ${md(d.day)} — ${d.n ? `${d.done}/${d.n} 끝냄` : `예정 ${d.all}`} · 계획 ${hmc(d.planMin)} · 끝냄 ${hmc(d.doneMin)}`, "");
     if (d.rows.length) {
       L.push("| 시각 | 할 일 | 길이 | 결과 |" + (r.hasFocus ? " 집중 |" : ""), "|---|---|---:|---|" + (r.hasFocus ? "---:|" : ""));
       for (const x of d.rows) L.push(`| ${x.start}–${x.end} | ${cell(x.text)}${x.routine ? " ↻" : ""}${x.prio ? ` (${x.prio})` : ""}${x.overlap ? " · 겹침" : ""} | ${hmc(x.mins)} | ${RES[x.res]} |` + (r.hasFocus ? ` ${x.focus ? hmc(x.focus) : "–"} |` : ""));
@@ -188,7 +192,7 @@ export function toMarkdown(r, { who = "" } = {}) {
     L.push("");
   }
   if (r.cats.length) {
-    const tot = r.cats.reduce((a, c) => a + c.min, 0);
+    const tot = r.cats.reduce((a, c) => a + c.min, 0) || 1; // 0 으로 나누지 않게
     L.push("## 시간 쓰임", "", "| 분야 | 끝낸 시간 | 비율 | 지난주 |", "|---|---:|---:|---:|");
     for (const c of r.cats) L.push(`| ${cell(c.name)} | ${hm(c.min)} | ${Math.round((c.min / tot) * 100)}% | ${c.prevMin ? hm(c.prevMin) : "–"} |`);
     L.push("");

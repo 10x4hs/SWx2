@@ -2,12 +2,13 @@
 //   [PDF로 저장] = 인쇄 (css/report.css 의 print 가 종이만 남겨요 · 파일 이름은 document.title) · [MD 다운로드] = report-data.js toMarkdown
 //   자료는 이미 있는 API 만 써요 (계획 · 목표 · 보드 · 반복). 계산은 js/report-data.js (node 단위 검사)
 import { api } from "../api.js";
-import { $, esc, toast } from "../util.js";
+import { $, esc, toast, today, ymd } from "../util.js";
 import { icon } from "../icons.js";
 import { weekInfo, isoWeekOf, buildReport, toMarkdown, toMin, clock, hmc, hm, DOW } from "../report-data.js";
 
-const KST = 9 * 3600e3;
-const nowKst = () => { const d = new Date(Date.now() + KST); return { day: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+// '지금'은 기기 시간 — util.js today() · periodKey 와 같은 기준 (다른 화면과 어긋나지 않게)
+const nowLocal = () => { const d = new Date(); return { day: ymd(today()), min: d.getHours() * 60 + d.getMinutes() }; };
+const localMs = (day) => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d).getTime(); };
 const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 const CC = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)"]; // 분야 색 — 끝낸 시간 많은 순서로 고정 차례
 
@@ -26,7 +27,7 @@ export function mount(root, ctx, r) {
   </div>`;
 
   async function go(w) {
-    const wk = weekInfo(w || isoWeekOf(nowKst().day)) || weekInfo(isoWeekOf(nowKst().day));
+    const wk = weekInfo(w || isoWeekOf(nowLocal().day)) || weekInfo(isoWeekOf(nowLocal().day));
     if (S.week?.week === wk.week && S.report) return;
     S.week = wk; S.report = null; const seq = ++S.seq;
     $("#rp-title", root).textContent = `${wk.week.replace("-W", "년 ")}주차`;
@@ -35,10 +36,10 @@ export function mount(root, ctx, r) {
     $("#rp-md", root).disabled = $("#rp-pdf", root).disabled = true;
     document.title = `SWx2-주간리포트-${wk.week}`; // PDF 로 저장할 때 파일 이름
     try {
-      const prev = weekInfo(wk.prev), next = weekInfo(wk.next), now = nowKst();
+      const prev = weekInfo(wk.prev), next = weekInfo(wk.next), now = nowLocal();
       const [pl, bd, rt] = await Promise.all([
         api.plans([wk.key, wk.month], undefined, `${prev.days[0]}..${next.days[6]}`),
-        Promise.all([api.boardPlans(wk.days[0], Date.parse(wk.days[0] + "T00:00:00+09:00")), api.boardCols()]).catch(() => [{ plans: [] }, { cols: [] }]),
+        Promise.all([api.boardPlans(wk.days[0], localMs(wk.days[0])), api.boardCols()]).catch(() => [{ plans: [] }, { cols: [] }]),
         api.routines().catch(() => ({ routines: [] })),
       ]);
       if (seq !== S.seq) return;
@@ -47,8 +48,8 @@ export function mount(root, ctx, r) {
         week: wk, now,
         plans: all.filter(inWeek(wk)), prevPlans: all.filter(inWeek(prev)), nextPlans: all.filter(inWeek(next)),
         weekGoals: all.filter((p) => p.period === wk.key), monthGoals: all.filter((p) => p.period === wk.month),
-        board: (bd[0].plans || []).filter((p) => !p.done || (p.done_at && p.done_at >= Date.parse(wk.days[0] + "T00:00:00+09:00"))), cols: bd[1].cols || [],
-        routines: (rt.routines || []).filter((x) => x.active !== false),
+        board: bd[0].plans || [], cols: bd[1].cols || [], weekStart: localMs(wk.days[0]), weekEnd: localMs(next.days[0]),
+        routines: (rt.routines || []).filter((x) => x.active !== false || all.some((p) => String(p.ref || "").startsWith(`routine:${x.id}:`) && inWeek(wk)(p))), // 지금 꺼 둔 반복도 그 주 회차가 있으면
       });
       draw();
     } catch (e) { if (seq === S.seq) { $("#rp-state", root).textContent = e.message || "불러오지 못했어요."; toast(e.message, "err"); } }
@@ -57,9 +58,10 @@ export function mount(root, ctx, r) {
   function draw() {
     const R = S.report, box = $("#rp-pages", root);
     box.innerHTML = pages(R, ctx.me).join("");
+    box.style.zoom = "1"; $("#rp-state", root).hidden = true; box.hidden = false;
+    rebalance(box);
     const all = [...box.querySelectorAll(".rp-page")];
     all.forEach((pg, i) => pg.querySelectorAll(".pg").forEach((x) => (x.textContent = `${i + 1} / ${all.length}`)));
-    $("#rp-state", root).hidden = true; box.hidden = false;
     $("#rp-md", root).disabled = $("#rp-pdf", root).disabled = false;
     fit();
   }
@@ -79,6 +81,30 @@ export function mount(root, ctx, r) {
   inst = { go };
   go(r.week);
   return () => { inst = null; ro.disconnect(); document.title = "SWx2"; };
+}
+
+// 어림으로 나눈 쪽이 실제로 넘치면(긴 이름이 두세 줄 · 시각 없는 할 일이 많음) 날 · 줄을 새 장으로 옮겨요. 한 장 = A4 297mm
+const A4 = 297 * 96 / 25.4;
+const over = (pg) => pg.querySelector(".foot").getBoundingClientRect().bottom - pg.getBoundingClientRect().top > A4 - 14 * 96 / 25.4 + 1;
+function rebalance(box) {
+  for (let guard = 0, pg = box.querySelector(".rp-page"); pg && guard < 80; guard++) {
+    const days = pg.querySelector(".days");
+    if (!days || !over(pg)) { pg = pg.nextElementSibling; continue; }
+    const next = pg.cloneNode(true), nd = next.querySelector(".days"); nd.innerHTML = "";
+    const blocks = [...days.children];
+    if (blocks.length > 1) { while (over(pg) && days.children.length > 1) nd.prepend(days.lastElementChild); }
+    else { // 한 날이 혼자 넘치면 표의 뒤쪽 줄을 '이어서' 로
+      const day = blocks[0], body = day.querySelector(".dtab tbody"); if (!body || body.children.length < 2) { pg = pg.nextElementSibling; continue; }
+      const cont = day.cloneNode(true), cb = cont.querySelector(".dtab tbody"); cb.innerHTML = "";
+      cont.querySelector(".tline")?.remove(); cont.querySelector(".day-h .st")?.remove(); cont.querySelector(".etc")?.remove(); // 시각 없는 할 일은 아래에서 원본을 옮겨요 (두 벌 되지 않게)
+      const b = cont.querySelector(".day-h b span"); if (b && !/이어서/.test(b.textContent)) b.textContent += " · 이어서";
+      while (over(pg) && body.children.length > 1) cb.prepend(body.lastElementChild);
+      const etc = day.querySelector(".etc"); if (etc) cont.append(etc);
+      cont.classList.add("first"); nd.append(cont);
+    }
+    nd.firstElementChild?.classList.add("first");
+    pg.after(next); pg = next;
+  }
 }
 
 // ======================= 종이 그리기 =======================
@@ -104,7 +130,7 @@ function pages(R, me) {
     <section><h2>요일별 계획과 끝낸 시간 <small>단위: 시간</small></h2>${daysChart(R)}<div class="legend"><span><i style="--c:var(--plan)"></i>계획</span><span><i style="--c:var(--accent)"></i>끝냄</span></div></section>
     <section class="two">
       <div><h2>날마다 <small>계획 · 끝냄${R.hasFocus ? " · 집중" : ""}</small></h2><table><thead><tr><th>요일</th><th class="num">계획</th><th class="num">끝냄</th>${R.hasFocus ? `<th class="num">집중</th>` : ""}<th class="num">끝낸 수</th></tr></thead><tbody>${R.days.map((d) => `<tr><td>${d.dow} <span style="color:var(--ink-3)">${md(d.day)}</span></td><td class="num">${hmc(d.planMin)}</td><td class="num">${hmc(d.doneMin)}</td>${R.hasFocus ? `<td class="num">${hmc(d.focusMin)}</td>` : ""}<td class="num">${d.n ? `<span class="pct"><i><b style="width:${Math.round((d.done / d.n) * 100)}%"></b></i>${d.done}/${d.n}</span>` : d.all ? `<span style="color:var(--ink-3)">예정 ${d.all}</span>` : "–"}</td></tr>`).join("")}</tbody></table></div>
-      <div><h2>어디에 썼나 <small>끝낸 시간</small></h2>${R.cats.length ? catBar(R, cc) + `<table style="margin-top:2mm"><tbody>${R.cats.slice(0, 7).map((c) => `<tr><td><span class="dot-c" style="--c:${cc(c.name)}"></span>${esc(c.name)}</td><td class="num">${hm(c.min)}</td><td class="num">${Math.round((c.min / R.cats.reduce((a, x) => a + x.min, 0)) * 100)}%</td></tr>`).join("")}</tbody></table><p class="note">보드 프로젝트가 없으면 이름으로 나눠요</p>` : `<p class="empty">아직 끝낸 계획이 없어요</p>`}</div>
+      <div><h2>어디에 썼나 <small>끝낸 시간</small></h2>${R.cats.length ? catBar(R, cc) + `<table style="margin-top:2mm"><tbody>${R.cats.slice(0, 7).map((c) => `<tr><td><span class="dot-c" style="--c:${cc(c.name)}"></span>${esc(c.name)}</td><td class="num">${hm(c.min)}</td><td class="num">${Math.round((c.min / (R.cats.reduce((a, x) => a + x.min, 0) || 1)) * 100)}%</td></tr>`).join("")}</tbody></table><p class="note">보드 프로젝트가 없으면 이름으로 나눠요</p>` : `<p class="empty">아직 끝낸 계획이 없어요</p>`}</div>
     </section>` : `<p class="empty">이 주에는 기록이 없어요</p>`);
 
   // ---------- 날마다 자세히 (쪽이 넘치면 나눠요) ----------
@@ -134,7 +160,7 @@ function pages(R, me) {
       <div><h2>이번 주 목표 <small>${goalsDone} / ${R.goals.week.length}</small></h2>${R.goals.week.length ? `<ul class="goals">${R.goals.week.map((g) => `<li class="${g.done ? "done" : ""}"><span class="ck${g.done ? " on" : ""}"></span><span>${esc(g.text)}</span>${prioTag(g.prio)}</li>`).join("")}</ul>` : `<p class="empty">목표 없음</p>`}</div>
       <div><h2>이번 달 목표 <small>${R.goals.month.filter((g) => g.done).length} / ${R.goals.month.length}</small></h2>${R.goals.month.length ? `<ul class="goals">${R.goals.month.map((g) => `<li class="${g.done ? "done" : ""}"><span class="ck${g.done ? " on" : ""}"></span><span>${esc(g.text)}</span>${prioTag(g.prio)}</li>`).join("")}</ul>` : `<p class="empty">목표 없음</p>`}</div>
     </section>
-    <section><h2>할 일 보드 <small>칸마다 위에서 3개</small></h2><div class="board">${R.board.map((c) => `<div class="col"><h3>${esc(c.name)}<span>${c.count}개</span></h3>${c.top.map((x) => `<div class="card${x.late ? " late" : ""}">${esc(x.text)}${x.due ? `<small>마감 ${md(x.due)}${x.late ? " · 밀림" : ""}</small>` : ""}</div>`).join("")}${c.count > c.top.length ? `<span class="more">+ ${c.count - c.top.length}개 더</span>` : ""}</div>`).join("")}</div></section>
+    <section><h2>할 일 보드 <small>${R.past ? "끝냄은 이 주에 끝낸 것 · 나머지는 지금 상태" : "칸마다 위에서 3개"}</small></h2><div class="board">${R.board.map((c) => `<div class="col"><h3>${esc(c.name)}<span>${c.count}개</span></h3>${c.top.map((x) => `<div class="card${x.late ? " late" : ""}">${esc(x.text)}${x.due ? `<small>마감 ${md(x.due)}${x.late ? " · 밀림" : ""}</small>` : ""}</div>`).join("")}${c.count > c.top.length ? `<span class="more">+ ${c.count - c.top.length}개 더</span>` : ""}</div>`).join("")}</div></section>
     <section><h2>반복 <small>● 했음 ○ 못함</small></h2>${R.routines.length ? `<table><thead><tr><th>반복</th><th>시각</th><th>월 화 수 목 금 토 일</th><th class="num">이번 주</th><th class="num">8주</th><th class="num">연속</th></tr></thead><tbody>${R.routines.map((x) => `<tr><td>${esc(x.text)}</td><td style="color:var(--ink-2)">${esc(x.start || "")}</td><td><span class="dots">${ORDER.map((i) => `<i class="${x.per[i] === "ok" ? "ok" : x.per[i] === "miss" ? "miss" : x.per[i] === "off" ? "off" : ""}" title="${DOW[i]}"></i>`).join("")}</span></td><td class="num">${x.week}</td><td class="num">${x.r8 == null ? "–" : x.r8 + "%"}</td><td class="num">${x.streak}회</td></tr>`).join("")}</tbody></table>` : `<p class="empty">반복 없음</p>`}</section>`);
 
   // ---------- 시간 쓰임 · 눈에 띈 것 ----------
@@ -182,7 +208,7 @@ function daysChart(R) {
   return `<svg class="chart" viewBox="0 0 640 ${H}" role="img" aria-label="요일별 계획 시간과 끝낸 시간">${s}<line class="base" x1="${L}" x2="${W}" y1="${H - B}" y2="${H - B}"/></svg>`;
 }
 function catBar(R, cc) {
-  const tot = R.cats.reduce((a, c) => a + c.min, 0); let x = 0, s = "";
+  const tot = R.cats.reduce((a, c) => a + c.min, 0) || 1; let x = 0, s = "";
   for (const c of R.cats) { const w = (300 * c.min) / tot; s += `<rect x="${x}" y="2" width="${Math.max(0, w - 2)}" height="14" rx="3" fill="${cc(c.name)}"><title>${esc(c.name)} ${hm(c.min)}</title></rect>`; x += w; }
   return `<svg class="chart" viewBox="0 0 300 18" role="img" aria-label="분야별 끝낸 시간 비율">${s}</svg>`;
 }

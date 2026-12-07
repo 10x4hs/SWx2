@@ -12,7 +12,7 @@
 .rp-pages { display: grid; gap: 18px; justify-content: center; transform-origin: top center; }
 
 /* ---------- A4 한 장 ---------- */
-.rp-page { width: 210mm; height: 297mm; padding: 16mm 15mm 14mm; background: var(--paper); color: var(--ink); font-family: var(--rfont); line-height: 1.4; box-shadow: 0 8px 30px -12px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 6mm; position: relative; overflow: hidden; border-radius: 2px; font-feature-settings: "tnum" 1; -webkit-font-smoothing: antialiased; }
+.rp-page { width: 210mm; min-height: 297mm; padding: 16mm 15mm 14mm; background: var(--paper); color: var(--ink); font-family: var(--rfont); line-height: 1.4; box-shadow: 0 8px 30px -12px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 6mm; position: relative; border-radius: 2px; font-feature-settings: "tnum" 1; -webkit-font-smoothing: antialiased; }
 .rp-page .foot { margin-top: auto; display: flex; justify-content: space-between; font-size: 8.5pt; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 3mm; }
 .rp-page .head { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 4mm; }
 .rp-page .head .k { font-size: 9pt; color: var(--ink-3); font-weight: 500; }
@@ -113,12 +113,14 @@
 .rp-page .now .box .v { font-size: 16pt; font-weight: 300; letter-spacing: -.03em; }
 
 /* ---------- 인쇄 (PDF 저장): 종이만 ---------- */
+@page rp { size: A4; margin: 0; } /* 이름 붙은 페이지 — 리포트 종이에만 (다른 화면 인쇄의 용지 · 여백은 그대로) */
+.rp-page { page: rp; }
 @media print {
-  @page { size: A4; margin: 0; }
-  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
-  body > :not(.shell) { display: none !important; }
-  .shell > :not(.main), .rail, .home-tabs, .rp-bar, .rp-state { display: none !important; }
-  .shell, .main, .main > .host, .rp { display: block !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  /* 리포트 화면이 떠 있을 때만 — 다른 화면 인쇄는 그대로 (view-loader 는 받은 CSS 를 떼지 않아요) */
+  html:has(.rp), body:has(.rp) { background: #fff !important; height: auto !important; overflow: visible !important; }
+  body:has(.rp) > :not(.shell) { display: none !important; }
+  body:has(.rp) :is(.shell > :not(.main), .rail, .home-tabs), .rp-bar, .rp-state { display: none !important; }
+  body:has(.rp) :is(.shell, .main, .main > .host), .rp { display: block !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
   .rp-pages { display: block !important; zoom: 1 !important; transform: none !important; }
   .rp-page { box-shadow: none; border-radius: 0; margin: 0; break-after: page; }
   .rp-page:last-child { break-after: auto; }
