@@ -11,6 +11,7 @@ export const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slic
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const pct = (x) => Math.round(clamp(x) * 100);
 // 사람 동그라미: 사진(avatar · 사진 주소)이 있으면 사진, 없으면 이름 첫 글자. 모든 화면이 이걸 써요
+import { swipeOut } from "./phone-touch.js";
 import { statusBadge } from "./status.js";
 export const avatar = (u, cls = "", title = "") => {
   const color = esc(u?.color || "var(--m0)"), t = title ? ` title="${esc(title)}"` : "";
@@ -142,8 +143,22 @@ export function toast(msg, kind = "") {
   el.setAttribute("role", "status");
   el.textContent = msg;
   host.appendChild(el);
+  swipeAway(el);
   setTimeout(() => el.classList.add("out"), 2600);
   setTimeout(() => el.remove(), 3000);
+}
+// 폰: 토스트를 옆으로 밀면 바로 닫혀요 (phone-touch.js swipeOut — 80px 넘게 밀거나 빠르게 튕기면)
+function swipeAway(el) {
+  let x0 = null, t0 = 0;
+  el.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && !matchMedia("(max-width: 860px)").matches) return; x0 = e.clientX; t0 = e.timeStamp; el.classList.add("swiping"); el.setPointerCapture?.(e.pointerId); });
+  el.addEventListener("pointermove", (e) => { if (x0 == null) return; const dx = e.clientX - x0; el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / 200)); });
+  const end = (e) => {
+    if (x0 == null) return;
+    const dx = e.clientX - x0, gone = swipeOut(dx, e.timeStamp - t0); x0 = null; el.classList.remove("swiping");
+    if (gone) { el.style.transition = "transform .18s ease, opacity .18s ease"; el.style.transform = `translateX(${dx > 0 ? 120 : -120}%)`; el.style.opacity = "0"; setTimeout(() => el.remove(), 180); }
+    else { el.style.transform = ""; el.style.opacity = ""; }
+  };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
 }
 
 export function planHash(p) {

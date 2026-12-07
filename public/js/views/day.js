@@ -12,6 +12,7 @@ import { MOODS } from "../diary.js";
 import { openMenu, closeMenu } from "../ctxmenu.js";
 import { moreBtn } from "../row-more.js";
 import { askPush } from "../auto-focus.js";
+import { rollDir } from "../phone-touch.js";
 import { icon } from "../icons.js";
 import { BLOCKS } from "../english/data.js";
 import { mountPlanClip, MOD } from "../plan-clip.js";
@@ -114,7 +115,8 @@ export function mountDay(el, ctx, day, { onChange, who: startWho } = {}) {
     const box = $("#ph-sum", el); if (!box) return;
     const n = timed.length, d = timed.filter((p) => p.done).length, left = timed.filter((p) => !p.done && !p.missed).reduce((a, p) => a + (p.mins || 0), 0);
     box.hidden = !n;
-    box.innerHTML = n ? `<div class="ph-nums"><b class="ph-big"><span>${d}</span><small>/ ${n}</small></b><span class="ph-left"><b>${left ? hm(left) : d === n ? "다 했어요" : "남은 것 없음"}</b>${left ? "남았어요" : ""}</span></div>${n <= 12 ? `<div class="ph-seg" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i < d ? ' class="on"' : ""}></i>`).join("")}</div>` : `<div class="ph-bar" aria-hidden="true"><i style="width:${Math.round((d / n) * 100)}%"></i></div>`}` : "";
+    const roll = rollDir(box.dataset.d, d); box.dataset.d = d; // 끝낸 수가 바뀌면 숫자가 굴러요 (phone.css)
+    box.innerHTML = n ? `<div class="ph-nums"><b class="ph-big"><span${roll ? ` class="roll-${roll}"` : ""}>${d}</span><small>/ ${n}</small></b><span class="ph-left"><b>${left ? hm(left) : d === n ? "다 했어요" : "남은 것 없음"}</b>${left ? "남았어요" : ""}</span></div>${n <= 12 ? `<div class="ph-seg" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i < d ? ' class="on"' : ""}></i>`).join("")}</div>` : `<div class="ph-bar" aria-hidden="true"><i style="width:${Math.round((d / n) * 100)}%"></i></div>`}` : "";
   }
   el.innerHTML = `
     <header class="cd-head">

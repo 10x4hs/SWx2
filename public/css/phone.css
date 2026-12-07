@@ -67,7 +67,9 @@
 
   /* ---------- 시간표 머리: 짧게 ---------- */
   .cal-page.cal-full { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding-inline: 14px; }
-  .cal-page .cd-head { gap: 8px; }
+  .cal-page.cal-full { gap: 8px; row-gap: 8px; }
+  .cal-page.cal-full > :is(.cd-head, #ph-sum, .ph-week, #dp-aic, .dp-tt) { margin-block: 0; }
+  .cal-page .cd-head { gap: 6px; }
   .cal-page .pager { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
   .cal-page .pager .dp-who { flex: 1 1 auto; min-width: 0; }
   .cal-page .dp-step { flex: none; display: flex; gap: 4px; }
@@ -129,7 +131,27 @@
   .rh-li .n { font-size: var(--fs-md); color: var(--ink-2); }
   .rh-li b { font-size: var(--fs-2xl); font-weight: 400; }
 
-  @media (prefers-reduced-motion: reduce) { .glass-shine::after, .rt-card::after { animation: none; opacity: 0; } }
+  /* ---------- 손맛 · 불편 고치기 (2026-12-07, bencho.dev 의 '손에 반응하는' 결 참고) ---------- */
+  /* iPhone 은 16px 보다 작은 입력칸에 초점이 가면 화면을 확대해요 → 폰의 모든 입력 · 고르기 칸은 17px (반 단계 클래스보다 이겨야 해서 !important) */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea { font-size: var(--fs-xl) !important; }
+  /* 작은 버튼도 손가락 크기(44px)로 — 보이는 크기는 그대로, 둘레의 투명한 칸만 넓혀요 */
+  :is(.icon-btn, .aic-img, .aic-go, .row-more, .pg-tab, #rm-call, #rm-bell, #rm-send) { position: relative; }
+  :is(.icon-btn, .aic-img, .aic-go, .row-more, .pg-tab, #rm-call, #rm-bell, #rm-send)::after { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)); }
+  label.switch.rt-on { padding: 12px 6px; margin: -12px -6px; }
+  /* 누르면 살짝 눌려요 · 파란 눌림 그림자는 없애요 */
+  * { -webkit-tap-highlight-color: transparent; }
+  :is(.btn, .icon-btn, .chip, .rail-btn, .dm-tile, .ph-week a, .home-tabs a, .rt-day, .aic-go) { transition: transform .22s var(--ease); }
+  :is(.btn, .icon-btn, .chip, .rail-btn, .dm-tile, .ph-week a, .home-tabs a, .rt-day, .aic-go):active { transform: scale(.94); }
+  /* 끝낸 수가 바뀌면 숫자가 굴러요 (day.js · phone-touch.js rollDir) */
+  .ph-big span.roll-up { display: inline-block; animation: ph-roll-up .42s var(--ease); }
+  .ph-big span.roll-down { display: inline-block; animation: ph-roll-down .42s var(--ease); }
+  @keyframes ph-roll-up { from { transform: translateY(.45em); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes ph-roll-down { from { transform: translateY(-.45em); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* 토스트: 옆으로 밀어서 닫기 (util.js) */
+  .toast.swiping { transition: none; }
+  .toast { touch-action: pan-y; }
+
+  @media (prefers-reduced-motion: reduce) { .glass-shine::after, .rt-card::after { animation: none; opacity: 0; } .ph-big span { animation: none !important; } :is(.btn, .icon-btn, .chip, .rail-btn, .dm-tile, .ph-week a, .home-tabs a, .rt-day, .aic-go):active { transform: none; } }
 }
 @media (max-width: 374px) {
   .rail.dock .rail-btn, .rail.dock .app-ic { width: 38px; height: 38px; }
