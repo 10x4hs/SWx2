@@ -14,6 +14,7 @@ const LAZY = {
   diaryRoom: () => import("./views/diary-room.js"),
   goals: () => import("./views/goals.js"),
   routines: () => import("./views/routines.js"), // 반복 일정 (Plan 탭)
+  report: () => import("./views/report.js"), // 주간 리포트 (PDF · MD)
   checklist: () => import("./views/checklist.js"),
   study: () => import("./views/study.js"), // 영어 · 논문 · AI · 과목 탭 (english · papers · books · page 를 같이 불러요)
   page: () => import("./views/page.js"),
@@ -38,10 +39,11 @@ const CSS = {
   cim: ["/css/cim.css"],
   psy: ["https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;700&display=swap", "/css/psy.css"], // Psychology 이름표 · 본문
   svm: ["/css/svm.css", SERIF],
+  report: ["/css/report.css"],
 };
 // 예전 index.html 의 순서 그대로 끼워요 — 같은 세기의 규칙이 예전과 같은 쪽으로 이기게 (easy 는 books 앞 · news 는 blocks 앞 · 나머지는 theme 앞)
 // 처음부터 붙어 있는 CSS(books · blocks · theme …)도 자리 표시로 같이 적어 둬요
-const ORDER = ["/css/easy.css", "/css/books.css", "/css/customize.css", "/css/news.css", "/css/blocks.css", "/css/db.css", "/css/video-note.css", "/css/mba.css", "/css/dev.css", "/css/cim.css", "/css/psy.css", "/css/svm.css", "/css/theme.css"];
+const ORDER = ["/css/easy.css", "/css/books.css", "/css/customize.css", "/css/news.css", "/css/blocks.css", "/css/db.css", "/css/video-note.css", "/css/mba.css", "/css/dev.css", "/css/cim.css", "/css/psy.css", "/css/svm.css", "/css/report.css", "/css/theme.css"];
 
 const mods = { home: homeView, calendar: calendarView, updates: updatesView };
 const pending = {};

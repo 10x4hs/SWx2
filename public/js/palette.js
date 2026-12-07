@@ -63,6 +63,7 @@ export function openPalette() {
     { grp: "이동", t: "이번 달 목표", s: "목표 · 월", run: () => ctx.go("#/goals/month") },
     { grp: "이동", t: "올해 목표", s: "목표 · 년", run: () => ctx.go("#/goals/year") },
     { grp: "이동", t: "반복", s: "매주 반복 일정", run: () => ctx.go("#/routines") },
+    { grp: "이동", t: "주간 리포트", s: "이번 주 · PDF · MD", run: () => ctx.go("#/report") },
     { grp: "이동", t: "그래프 보기", s: "노트 · 그래프 탭", run: () => ctx.go("#/graph") },
     { grp: "이동", t: "계획 AI", s: "대화로 이번 주 계획 짜기", run: () => ctx.go("#/planner") },
     { grp: "이동", t: "오늘 일기 쓰기", s: "캘린더 · 일기", run: () => ctx.go("#/calendar/diary/" + ymd(today())) },
