@@ -33,6 +33,10 @@ export async function phoneTouchE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs })
         const miss = pts.filter(([x, y]) => !document.elementFromPoint(x, y)?.closest(s)).length;
         out.push(`${e.getAttribute("aria-label")} ${Math.round(r.width)}px 바깥 놓침 ${miss}/4`);
       }
+      const today = document.querySelector(".dp-step .dp-today"); // '오늘'은 다음날 · 전날 쪽 넓힌 칸에 가려지지 않아요
+      if (today && today.offsetWidth && getComputedStyle(today).visibility !== "hidden") { const r = today.getBoundingClientRect(); const okT = [[r.left + 2, r.top + r.height / 2], [r.right - 2, r.top + r.height / 2]].every(([x, y]) => document.elementFromPoint(x, y)?.closest(".dp-today")); out.push(`오늘 가장자리 ${okT ? "그대로" : "가려짐"}`); }
+      const pick = document.querySelector(".dp-pick"); // 날짜 고르기는 숨은 날짜 칸이 눌려요
+      if (pick) { const r = pick.getBoundingClientRect(); out.push(`날짜 고르기 ${document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.matches("input[type=date]") ? "칸" : "가려짐"}`); }
       return out;
     });
     await go("#/routines", ".rt-card");
@@ -42,7 +46,7 @@ export async function phoneTouchE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs })
       const hit = [document.elementFromPoint(s.left + s.width / 2, s.top - 9), document.elementFromPoint(s.left + s.width / 2, s.bottom + 9)].every((x) => x?.closest(".rt-on"));
       return `스위치 ${Math.round(s.width)}x${Math.round(s.height)} 위아래 9px ${hit ? "눌림" : "놓침"} · ${Math.round(y)}`;
     });
-    const allHit = hits.every((x) => / 놓침 0\/4$/.test(x)) && /눌림/.test(sw);
+    const allHit = hits.every((x) => / 놓침 0\/4$|그대로$| 칸$/.test(x)) && /눌림/.test(sw);
     ok(allHit, `${tv} · 작은 버튼도 손가락 크기로 눌려요 — ${hits.join(" · ")} · ${sw}`);
 
     // 3) 토스트 밀어서 닫기

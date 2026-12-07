@@ -150,11 +150,12 @@ export function toast(msg, kind = "") {
 // 폰: 토스트를 옆으로 밀면 바로 닫혀요 (phone-touch.js swipeOut — 80px 넘게 밀거나 빠르게 튕기면)
 function swipeAway(el) {
   let x0 = null, t0 = 0;
-  el.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && !matchMedia("(max-width: 860px)").matches) return; x0 = e.clientX; t0 = e.timeStamp; el.classList.add("swiping"); el.setPointerCapture?.(e.pointerId); });
-  el.addEventListener("pointermove", (e) => { if (x0 == null) return; const dx = e.clientX - x0; el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / 200)); });
+  let last = 0; // pointercancel 의 좌표는 0 일 때가 있어서 마지막으로 본 좌표를 써요
+  el.addEventListener("pointerdown", (e) => { if (e.button !== 0 || (e.pointerType === "mouse" && !matchMedia("(max-width: 860px)").matches)) return; x0 = last = e.clientX; t0 = e.timeStamp; el.classList.add("swiping"); el.setPointerCapture?.(e.pointerId); });
+  el.addEventListener("pointermove", (e) => { if (x0 == null) return; last = e.clientX; const dx = last - x0; el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / 200)); });
   const end = (e) => {
     if (x0 == null) return;
-    const dx = e.clientX - x0, gone = swipeOut(dx, e.timeStamp - t0); x0 = null; el.classList.remove("swiping");
+    const dx = last - x0, gone = e.type === "pointerup" && swipeOut(dx, e.timeStamp - t0); x0 = null; el.classList.remove("swiping"); // 스크롤로 넘어가면(pointercancel) 닫지 않고 제자리
     if (gone) { el.style.transition = "transform .18s ease, opacity .18s ease"; el.style.transform = `translateX(${dx > 0 ? 120 : -120}%)`; el.style.opacity = "0"; setTimeout(() => el.remove(), 180); }
     else { el.style.transform = ""; el.style.opacity = ""; }
   };

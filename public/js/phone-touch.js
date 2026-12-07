@@ -4,11 +4,11 @@ export const SWIPE_PX = 80, SWIPE_V = 0.5; // 80px 넘게 밀거나, 0.5px/ms �
 
 /** prev → next: 늘면 "up", 줄면 "down", 같거나 처음(prev 없음)이면 null */
 export function rollDir(prev, next) {
-  if (prev == null || prev === "" || !Number.isFinite(+prev) || !Number.isFinite(+next)) return null;
+  if (prev == null || prev === "" || !Number.isFinite(Number(prev)) || !Number.isFinite(Number(next))) return null;
   return +next > +prev ? "up" : +next < +prev ? "down" : null;
 }
 /** dx: 옆으로 민 거리(px) · ms: 걸린 시간 → 닫을까 */
 export function swipeOut(dx, ms) {
-  const d = Math.abs(+dx || 0);
+  const d = Math.abs(Number(dx) || 0);
   return d > SWIPE_PX || (d > 24 && ms > 0 && d / ms > SWIPE_V);
 }
