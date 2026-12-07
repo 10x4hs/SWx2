@@ -3,7 +3,7 @@
 //   · 어느 Plan 화면에서든 다른 탭으로 한 번에 · Obsidian(지도 · 노트 · 그래프)도 같은 식, Dock 'Obsidian' 불
 //   · 360px 폰: 탭 줄이 한 줄 (글자가 세로로 쪼개지지 않음) · 가로 넘침 없음 · 옛 주소도 그대로 열려요
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const PLAN = [["cal", "#/calendar", ".cal-view"], ["list", "#/checklist/list", "#ck-list"], ["board", "#/checklist/board", ".tb-col"], ["goals", "#/goals/week", ".gl"], ["ai", "#/planner", ".pl"]];
+const PLAN = [["cal", "#/calendar", ".cal-view"], ["list", "#/checklist/list", "#ck-list"], ["board", "#/checklist/board", ".tb-col"], ["goals", "#/goals/week", ".gl"], ["routine", "#/routines", ".rt"], ["ai", "#/planner", ".pl"]];
 const BRAIN = [["map", "#/brain", ".brain"], ["notes", "#/notes", "#notes"], ["graph", "#/brain/graph", "#obs"]];
 
 export async function homesE2E({ p, go, ok, tv, w, h, getErrs }) {

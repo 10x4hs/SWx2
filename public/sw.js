@@ -295,6 +295,14 @@ function reply(event, msg) {
 self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    // 반복 일정 (src/routines.js · RoomHub 알람): 정각 · 미리 알림을 한 번씩 꺼내 띄워요. 맨 먼저 — 자동 집중은 꺼내 가지 않아서 같이 와도 남아요
+    let shown = 0;
+    try {
+      const r = await fetch("/api/plans/routines/take", { method: "POST", headers: { "x-trio": "1" }, credentials: "include" });
+      const list = r.ok ? (await r.json()).notices || [] : [];
+      for (const x of list) await self.registration.showNotification(x.title, { body: x.body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: x.tag, renotify: true, data: { url: x.url } });
+      shown = list.length;
+    } catch {}
     // 자동 집중 (RoomHub 알람): 앱 창이 보이면 그 창이 켜고 배너를 띄워요 · 아니면 맥/폰 알림 (누르면 열리며 집중 시작)
     try {
       const r = await fetch("/api/plans/focus-due", { headers: { "x-trio": "1" }, credentials: "include" });
@@ -325,6 +333,7 @@ self.addEventListener("push", (event) => {
       for (const x of list) await self.registration.showNotification(`⏰ ${x.title}`, { body: [x.db_title, x.date, x.time].filter(Boolean).join(" · "), icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: "remind-" + x.id, data: { url: "/#/notes/" + x.id } });
       if (list.length) return;
     } catch {}
+    if (shown) return; // 반복 알림만 온 깨우기
     // 관리자: 방금 온 가입 신청 (관리자가 아니면 403 이라 건너뛰어요)
     try {
       const r = await fetch("/api/admin/pending", { headers: { "x-trio": "1" }, credentials: "include" });
@@ -391,7 +400,7 @@ self.addEventListener("notificationclick", (event) => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const af = event.notification.data && event.notification.data.plan;
     if (af) { for (const w of wins) { if ("focus" in w) { await w.focus(); w.postMessage({ type: "auto-focus", plan: af }); return; } } await self.clients.openWindow(url); return; }
-    for (const w of wins) { if ("focus" in w) { await w.focus(); w.postMessage(url.includes("#/news") ? { type: "open-hash", hash: url.slice(url.indexOf("#")) } : url.includes("#/notes/") ? { type: "open-url", url } : { type: "open-room" }); return; } }
+    for (const w of wins) { if ("focus" in w) { await w.focus(); w.postMessage(url.includes("#/news") || url.includes("#/calendar/") ? { type: "open-hash", hash: url.slice(url.indexOf("#")) } : url.includes("#/notes/") ? { type: "open-url", url } : { type: "open-room" }); return; } }
     await self.clients.openWindow(url);
   })());
 });

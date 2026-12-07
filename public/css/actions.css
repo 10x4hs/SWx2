@@ -9,7 +9,7 @@
 }
 .row-more:hover, .row-more[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .row-more:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-:is(.has-more, .gl-item, .tb-card, .block):is(:hover, :focus-within) .row-more,
+:is(.has-more, .gl-item, .rt-card, .tb-card, .block):is(:hover, :focus-within) .row-more,
 .row-more:focus-visible, .row-more[aria-expanded="true"] { opacity: 1; }
 @media (hover: none), (pointer: coarse), (max-width: 720px) {
   .row-more { opacity: 1; width: 32px; height: 32px; }

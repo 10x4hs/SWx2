@@ -123,6 +123,10 @@ export const api = {
   unlinkNote: (id, title) => request("DELETE", "/notes/" + id + "/link?" + qs({ title })),
   askAi: (b) => request("POST", "/ai/ask", b),
   planAi: (b) => request("POST", "/ai/plan", b),
+  routines: () => request("GET", "/plans/routines"), // 반복 일정 (요일 · 시각) + 이번 주 · 8주 · 요일별 · 연속 기록
+  addRoutine: (b) => request("POST", "/plans/routines", b), // { text, days, start, mins, remind } 또는 { from_plan }
+  patchRoutine: (id, b) => request("PATCH", "/plans/routines/" + id, b),
+  deleteRoutine: (id) => request("DELETE", "/plans/routines/" + id),
   planPatterns: (day, time = "") => request("GET", `/plans/patterns?day=${encodeURIComponent(day)}&time=${encodeURIComponent(time)}`), // 지난 기록에서 뽑은 내 패턴 · 오늘/내일 초안 (계획 AI 가 근거로 써요)
   aiCommand: (b) => request("POST", "/ai/command", b),
   focusOpen: () => request("GET", "/plans/focus-open"),

@@ -3,6 +3,7 @@ import { fail, json, body, now, uid, str, dayParam, yearParam } from "./http.js"
 import { PEERS } from "./teams.js";
 import { focusKick } from "./hub.js";
 import { registerBoard, boardFields, syncDone, outPlan } from "./board.js";
+import { parseRef } from "./lib/routines.js";
 
 const PERIOD_RE = {
   year: /^Y:\d{4}$/,
@@ -140,7 +141,9 @@ export function registerPlans(on) {
   });
 
   on("DELETE", "/plans/:id", async ({ env, user, params }) => {
-    await ownPlan(env, params.id, user);
+    const p = await ownPlan(env, params.id, user), r = parseRef(p.ref);
+    // 반복 일정의 하루를 지우면 그날을 기억해서, 반복을 고쳐 다시 채워도 그날은 비워 둬요 (src/routines.js)
+    if (r) await env.DB.prepare("INSERT OR IGNORE INTO routine_skips (routine_id, day) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM routines WHERE id = ? AND user_id = ?)").bind(r.id, r.day, r.id, user.id).run();
     await env.DB.prepare("DELETE FROM plans WHERE id = ?").bind(params.id).run();
     return json({ ok: true });
   });

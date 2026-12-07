@@ -13,6 +13,7 @@ const LAZY = {
   planner: () => import("./views/planner.js"),
   diaryRoom: () => import("./views/diary-room.js"),
   goals: () => import("./views/goals.js"),
+  routines: () => import("./views/routines.js"), // 반복 일정 (Plan 탭)
   checklist: () => import("./views/checklist.js"),
   study: () => import("./views/study.js"), // 영어 · 논문 · AI · 과목 탭 (english · papers · books · page 를 같이 불러요)
   page: () => import("./views/page.js"),

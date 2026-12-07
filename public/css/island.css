@@ -181,6 +181,8 @@ body:has(#timer.is-live) .shell { padding-top: var(--isl-below); }
 .af-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin-left: 8px; border-radius: 99px; font-size: var(--fs-xs); line-height: 1; white-space: nowrap; vertical-align: middle; align-self: center;
   color: color-mix(in srgb, var(--c-blue) 70%, #fff); background: color-mix(in srgb, var(--c-blue) 18%, transparent); border: 1px solid color-mix(in srgb, var(--c-blue) 45%, transparent); }
 .block.tiny .af-tag { display: none; }
+.rt-tag { display: inline-block; margin-left: 6px; font-size: var(--fs-xs); line-height: 1; color: var(--ink-3); vertical-align: middle; } /* 반복 일정이 넣은 계획 */
+.block.tiny .rt-tag { margin-left: 4px; }
 .cm-focus .cm-i { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; }
 .cm-sw { width: 30px; height: 18px; border-radius: 99px; background: rgba(255,255,255,.2); position: relative; flex: none; transition: background .15s; }
 .cm-sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; }

@@ -3,6 +3,7 @@
 // 웹소켓 hibernation API 를 써서 조용할 땐 요금·메모리를 거의 안 써요. 소켓 태그 = 사용자 id.
 import { DurableObject } from "cloudflare:workers";
 import { pushUsers } from "./push.js";
+import { routineTick } from "./routines.js";
 
 const KST = 9 * 3600e3;
 
@@ -33,6 +34,7 @@ export class RoomHub extends DurableObject {
     return new Response("not found", { status: 404 });
   }
   // 자동 집중 알람: 지금 시작할 계획은 알리고(웹소켓 + 푸시), 다음 계획 시각에 알람을 맞춰요. 계획이 바뀔 때 · 매시 크론 때 다시 맞춰요
+  // + 반복 일정의 미리 알림 · 정각 알림도 같은 알람으로 (routineTick)
   async alarm() { await this.focusTick(); }
   async focusTick() {
     const env = this.env, t = Date.now(), day = (x) => new Date(x + KST).toISOString().slice(0, 10);
@@ -58,7 +60,9 @@ export class RoomHub extends DurableObject {
       await this.ctx.storage.put("endSent", sent);
       await pushUsers(env, null, [...new Set(fin.map((x) => x.user_id))], { room: "focus" });
     }
-    const next = [...results.map(at).filter((x) => x > t + 20e3), ...ends.map((x) => x.ends_at).filter((x) => x > t + 5e3)].sort((a, b) => a - b)[0];
+    // 반복 일정 (src/routines.js): 미리 알림 · 정각 푸시 — 같은 알람으로 깨워요 (크론 칸이 다 차서 분 단위 알림은 여기서만 돼요)
+    const rt = await routineTick(env, t).catch((e) => { console.warn("routine tick", e?.message || e); return { next: null }; });
+    const next = [...results.map(at).filter((x) => x > t + 20e3), ...ends.map((x) => x.ends_at).filter((x) => x > t + 5e3), ...(rt.next ? [rt.next] : [])].sort((a, b) => a - b)[0];
     if (next) await this.ctx.storage.setAlarm(next); else await this.ctx.storage.deleteAlarm();
   }
   // 살아 있는지 확인하는 ping 에만 답해요 (브라우저가 25초마다 보냄)
