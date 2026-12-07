@@ -48,6 +48,7 @@ import { lazyE2E } from "./e2e-lazy.mjs";
 import { homesE2E } from "./e2e-homes.mjs";
 import { plannerE2E } from "./e2e-planner.mjs";
 import { routinesE2E } from "./e2e-routines.mjs";
+import { phoneGlassE2E } from "./e2e-phone-glass.mjs";
 import { portraitE2E } from "./e2e-portrait.mjs";
 import { section, count, aiMock, writeSummary } from "./lib/sections.mjs";
 
@@ -129,6 +130,12 @@ try {
     const introSeen = () => p.evaluate(async () => { const me = (await (await fetch("/api/me")).json()).user; localStorage.setItem("trio-brain-intro:" + me.id, "1"); });
     const hop = async (hash, sel, wait = 350) => { await p.evaluate((x) => { location.hash = x; }, hash); await p.waitForSelector(sel, { timeout: 8000 }).catch(() => {}); await sleep(wait); };
     // 구역 하나만 골라 돌리면 앞 구역이 열어 둔 앱 화면이 없어요 (about:blank 에서는 localStorage 를 못 읽어요) → 앱 밖이면 홈을 먼저 열어요
+    // Dock 아이콘 누르기 — 폰(2026-12-07)은 앞 5칸만 선반에 있어서, 밀린 앱은 사람처럼 더보기 → 격자 칸을 눌러요 (같은 a.rail-btn 이라 '보던 곳으로' · '다시 누르면 위로'도 그대로)
+    const dockGo = async (nav) => {
+      if (await p.locator(`#dock-list a.rail-btn[data-nav="${nav}"]`).first().isVisible()) return p.click(`#dock-list a.rail-btn[data-nav="${nav}"]`);
+      if (!(await p.locator("#dock-more-pop").count())) await p.click("#dock-more-btn");
+      await p.click(`#dock-more-pop a.dm-tile[data-nav="${nav}"]`);
+    };
     const sec = (name, fn) => section(name, async () => { if (!p.url().startsWith(BASE)) await go("#/", 1200); await fn(); });
 
     // ---------- ① 과목 탭 높이 ----------
@@ -190,7 +197,10 @@ try {
       await go("#/", 2200);
       const order = () => p.evaluate(() => [...document.querySelectorAll("#dock-list > [data-dock]")].map((x) => x.dataset.dock));
       const mid = async (k) => { const bb = await p.locator(`#dock-list > [data-dock="${k}"]`).boundingBox(); return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 }; };
-      const first = (await order())[0], from = await mid("nav:room"), to = await mid(first), vert = Math.abs(to.y - from.y) > Math.abs(to.x - from.x);
+      // 폰(2026-12-07)은 선반에 앞 5칸만 보여요 — 보이는 5번째 칸을 맨 앞으로 끌어요 (대화는 더보기로 밀려 있을 수 있어요)
+      const shelf = await p.evaluate(() => [...document.querySelectorAll("#dock-list > [data-dock]:not(.ph-over)")].map((x) => x.dataset.dock));
+      const pick = w < 861 ? shelf[shelf.length - 1] : "nav:room";
+      const first = (await order())[0], from = await mid(pick), to = await mid(first), vert = Math.abs(to.y - from.y) > Math.abs(to.x - from.x);
       await p.mouse.move(from.x, from.y); await p.mouse.down();
       await p.mouse.move(from.x + (vert ? 0 : -8), from.y + (vert ? -8 : 0), { steps: 3 });
       await p.mouse.move(to.x - (vert ? 0 : 8), to.y - (vert ? 8 : 0), { steps: 12 });
@@ -201,7 +211,7 @@ try {
       const savedOrder = (await (await ctx.request.get(BASE + "/api/me")).json()).user.dock_order;
       await p.reload(); await sleep(2200);
       const after = (await order())[0];
-      ok(moved === "nav:room" && savedOrder[0] === "nav:room" && after === "nav:room" && stayed === "#/" && lifted && landed, `${tv} · Dock 순서 — 빠져나와 끌기 ${lifted} · 착지 ${landed} · 끌어서 맨 앞: ${moved} · 저장 ${savedOrder[0]} · 새로고침 ${after} · 링크 안 열림 ${stayed === "#/"}`);
+      ok(moved === pick && savedOrder[0] === pick && after === pick && stayed === "#/" && lifted && landed, `${tv} · Dock 순서 — 빠져나와 끌기 ${lifted} · 착지 ${landed} · 끌어서 맨 앞: ${moved} · 저장 ${savedOrder[0]} · 새로고침 ${after} · 링크 안 열림 ${stayed === "#/"}`);
       await ctx.request.patch(BASE + "/api/me", { headers: H, data: { dock_order: null } });
     } catch (e) { ok(false, `${tv} · Dock 순서 — ${String(e.message).split("\n")[0]}`); }
 
@@ -321,12 +331,13 @@ try {
     // ---------- ⑧-4 작은 화면(14인치 · 높이 640) + 자동 숨김: 앱 줄만 스크롤 · 타이머 · 프로필은 화면 안 · 스크롤바 / 집중 타이머 '직접' 시간 ----------
     await sec("dock-scroll", async () => {
     try {
-      if (w < 861) { // 폰: 검색 · 타이머 · 프로필은 늘 화면 안, 앱 줄만 옆으로 넘겨요
+      if (w < 861) { // 폰 (2026-12-07 모던 글래스): Dock 은 앱 5칸 + 더보기 + 프로필 — 검색 · 타이머는 더보기 창 안으로 옮겼어요 (css/phone.css · dock-more.js)
         await go("#/", 1800);
-        const m = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), n = document.querySelector(".rail.dock .rail-nav"); const inV = (b) => b.left >= 0 && b.right <= innerWidth; return { s: inV(r("#open-palette")), t: inV(r("#timer-btn")), me: inV(r("#me-row")), scrolls: n.scrollWidth > n.clientWidth, page: document.documentElement.scrollWidth <= innerWidth }; });
-        const nl = await p.locator(".rail.dock .rail-nav").evaluate((n) => { n.scrollLeft = 9999; return n.scrollLeft; });
-        await p.evaluate(() => { document.querySelector(".rail.dock .rail-nav").scrollLeft = 0; });
-        ok(m.s && m.t && m.me && m.page && (!m.scrolls || nl > 0), `${tv} · Dock — 검색 ${m.s} · 타이머 ${m.t} · 프로필 ${m.me} 화면 안 · 앱 줄 넘김 ${m.scrolls ? nl : "필요 없음"} · 가로 넘침 없음 ${m.page}`);
+        const m = await p.evaluate(() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(); const inV = (b) => !!b && b.width > 0 && b.left >= 0 && b.right <= innerWidth; const all = document.querySelectorAll("#dock-list > [data-dock]").length; return { more: inV(r("#dock-more-btn")), me: inV(r("#me-row")), page: document.documentElement.scrollWidth <= innerWidth + 1, over: document.querySelectorAll("#dock-list > .ph-over").length, want: Math.max(0, all - 5) }; });
+        await p.click("#dock-more-btn"); await p.waitForSelector("#dock-more-pop [data-act]", { timeout: 3000 }).catch(() => {});
+        const acts = await p.evaluate(() => [...document.querySelectorAll("#dock-more-pop [data-act]")].map((b) => b.dataset.act).join(","));
+        await p.keyboard.press("Escape");
+        ok(m.more && m.me && m.page && m.over === m.want && /^search,timer/.test(acts), `${tv} · Dock — 더보기 ${m.more} · 프로필 ${m.me} 화면 안 · 밀린 칸 ${m.over}/${m.want} · 더보기 안 ${acts} · 가로 넘침 없음 ${m.page}`);
         return;
       }
       await p.setViewportSize({ width: 1300, height: 560 });
@@ -389,9 +400,9 @@ try {
       // 기능이 열린 사람(이 검사의 기본 계정): 열린 앱은 모두 Dock 에, 잠긴 것만(--features=all 에 psy 는 없어요) 타일 뒤로 · 다 열렸으면 타일 없음
       await go("#/", 1800);
       const NAVF = { study: "study", news: "news", biz: "biz", dev: "dev", cim: "cim", psy: "psy" }, open = (await (await ctx.request.get(BASE + "/api/features", { headers: H })).json()).open || [];
-      const mine = await p.evaluate(() => ({ navs: [...document.querySelectorAll("#dock-list [data-nav]")].map((a) => a.dataset.nav), tile: document.querySelectorAll("#dock-more-btn").length }));
+      const mine = await p.evaluate(() => ({ navs: [...document.querySelectorAll("#dock-list [data-nav]")].map((a) => a.dataset.nav), tile: document.querySelectorAll("#dock-more-btn").length, slots: document.querySelectorAll("#dock-list > [data-dock]").length }));
       const shut = Object.keys(NAVF).filter((k) => !open.includes(NAVF[k]));
-      const fullTile = Object.keys(NAVF).every((k) => mine.navs.includes(k) === !shut.includes(k)) && mine.tile === (shut.length ? 1 : 0);
+      const fullTile = Object.keys(NAVF).every((k) => mine.navs.includes(k) === !shut.includes(k)) && mine.tile === (shut.length || w < 861 ? 1 : 0); // 폰은 늘 더보기가 있어요 — 밀린 앱 · 검색 · 타이머 · 페이지 추가 (2026-12-07)
       ok(noLocked && dock.tiles === 1 && listed && /기다리는/.test(waiting) && pending && closed && sameName && korean(meTxt) && korean(cmTxt) && fullTile,
         `${tv} · Dock 더보기 — 잠긴 앱 Dock 밖 ${noLocked} (${dock.navs.join(",")}) · 타일 ${dock.tiles} · 창 ${pop?.rows.length}줄 + 뺀 앱 "${pop?.off}" ${listed} · 신청 → "${waiting}" 서버 ${pending} · Esc 초점 ${closed} · 이름 ${planT.join("=")} ${roomT.join("=")} · 프로필 "${meTxt}" · 우클릭 "${cmTxt}" · 열린 사람 Dock ${fullTile} (잠김 ${shut.join(",") || "없음"} · 타일 ${mine.tile})`);
     } catch (e) { ok(false, `${tv} · Dock 더보기 — ${String(e.message).split("\n")[0]}`); }
@@ -501,7 +512,9 @@ try {
       const hidden = async (want) => until(async () => { const h = (await (await ctx.request.get(BASE + "/api/me")).json()).user.hidden_pages || []; return want(h) && h; }, 5000);
       await go("#/", 0); await p.waitForSelector(dockSel, { timeout: 8000 }).catch(() => {});
       const seen = await dockHas();
-      step = "Dock 우클릭"; await p.locator(dockSel).click({ button: "right" });
+      step = "Dock 우클릭"; // 폰은 밀린 페이지가 더보기 격자에 있어요 — 거기서 우클릭(길게 누르기)
+      if (await p.locator(dockSel).isVisible()) await p.locator(dockSel).click({ button: "right" });
+      else { await p.click("#dock-more-btn"); await p.locator(`#dock-more-pop .dm-tile[data-page="${FD}"]`).click({ button: "right" }); }
       await p.locator('.cm [data-k="hide"]').click();
       const goneDock = await p.waitForSelector(dockSel, { state: "detached", timeout: 5000 }).then(() => true, () => false);
       step = "과목 탭"; await go("#/english", 0);
@@ -516,7 +529,7 @@ try {
       await p.locator(`[data-unhide="${FD}"]`).click({ timeout: 6000 });
       const stillHidden = (await hidden((h) => !h.includes(FD))) || [];
       await p.keyboard.press("Escape");
-      const back = await p.waitForSelector(dockSel, { timeout: 5000 }).then(() => true, () => false) && await dockHas() === 1;
+      const back = await p.waitForSelector(dockSel, { state: "attached", timeout: 5000 }).then(() => true, () => false) && await dockHas() === 1; // Dock 목록에 돌아왔나 (폰은 더보기 쪽일 수 있어요)
       ok(seen === 1 && goneDock && tabSeen === 1 && goneTab && hiddenSaved.includes(FD) && hiddenSaved.includes(FS) && back && !stillHidden.includes(FD) && stillHidden.includes(FS),
         `${tv} · 친구 페이지 숨기기 — Dock 보임 ${seen} · Dock 숨김 ${goneDock} · 과목 탭 숨김 ${goneTab} · 저장 ${hiddenSaved.length}개 · 프로필에서 다시 보이기 ${back}`);
       await ctx.request.patch(BASE + "/api/me", { headers: H, data: { hidden_pages: [] } });
@@ -885,6 +898,11 @@ try {
     errs = [];
     await routinesE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
     });
+    // ---------- ㉟ 폰 모던 글래스 (2026-12-07, scripts/e2e-phone-glass.mjs) — Dock 5칸 + 더보기 격자 · 시간표 요약 카드 · 글자 일곱 단계 · 컴퓨터는 그대로 ----------
+    await sec("phone-glass", async () => {
+    errs = [];
+    await phoneGlassE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
+    });
     // ---------- ㉛ 입장 화면 리퀴드 글래스 (2026-11-20, js/liquid-glass.js) — Chromium 에선 굴절 필터가 켜지고 변위 지도가 알약 크기, 반사광이 손가락을 따라가요 · 프리즘 띠 없음 ----------
     if (tv === "컴퓨터") await sec("gate-glass", async () => {
       const gc = await browser.newContext({ viewport: { width: 1300, height: 860 }, serviceWorkers: "block" }); const gp = await gc.newPage();
@@ -984,19 +1002,21 @@ try {
         await p.evaluate(() => { const b = [...document.querySelectorAll('[data-mode="block"]')][0]; if (b && b.getAttribute("aria-selected") !== "true") b.click(); });
         await p.waitForSelector('.nb[data-id="d_tg"] .nb-tg', { timeout: 8000 });
         await p.click('.nb[data-id="d_tg"] .nb-tg'); await p.waitForSelector('.nb[data-id="d_tg"] .nb-empty-kid', { timeout: 3000 });
-        const drag = async (src, tsel, dx) => {
+        const drag = async (src, tsel, dx, fy = 0.5) => { // fy: 대상 칸 안 세로 위치 (0 = 맨 위) — 한가운데(0.5)는 앞 · 뒤의 경계라 글꼴 높이에 따라 뒤집혀요
           await p.hover(`.nb[data-id="${src}"] > .nb-row`); const hb = await p.locator(`.nb[data-id="${src}"] .nb-handle`).boundingBox(); const bx = await p.locator(tsel).boundingBox();
           await p.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await p.mouse.down();
-          await p.mouse.move(bx.x + dx, bx.y + bx.height / 2, { steps: 8 }); await p.mouse.up().catch(() => {}); await sleep(300);
+          await p.mouse.move(bx.x + dx, bx.y + bx.height * fy, { steps: 8 }); await p.mouse.up().catch(() => {}); await sleep(300);
         };
         const parentOf = (id) => p.evaluate((id) => document.querySelector(`.nb[data-id="${id}"]`)?.parentElement.closest(".nb")?.dataset.id || "", id);
         await drag("d_tb", '.nb[data-id="d_tg"] .nb-empty-kid', 12);
         const inTg = await parentOf("d_tb"), ghost = await p.evaluate(() => document.querySelectorAll(".dragging, .nb-drop").length);
-        await drag("d_p3", '.nb[data-id="d_p1"] > .nb-row', 60); // 보통 순서 바꾸기 (위쪽 반 → 앞에)
+        await drag("d_p3", '.nb[data-id="d_p1"] > .nb-row', 60, 0.3); // 보통 순서 바꾸기 (위쪽 반 → 앞에)
         const order = await p.evaluate(() => [...document.querySelectorAll(".nb-doc > .nb")].map((x) => x.dataset.id).join(","));
         // 상자 선택: 글 바깥(편집기 왼쪽 여백)에서 끌어 두 문단을 덮기
+        await p.evaluate(() => document.querySelector('.nb[data-id="d_p1"]')?.scrollIntoView({ block: "center" })); await sleep(150); // 폰: 문단이 Dock 밑에 깔리지 않게 (사람처럼 보이게 올린 뒤 골라요)
         const r1 = await p.locator('.nb[data-id="d_p1"] > .nb-row').boundingBox(), r2 = await p.locator('.nb[data-id="d_p2"] > .nb-row').boundingBox(), hr = await p.locator(".nb-doc").boundingBox();
-        await p.mouse.move(hr.x - 12, r1.y + 2); await p.mouse.down(); await p.mouse.move(hr.x + 40, r2.y + r2.height - 2, { steps: 6 }); await p.mouse.up();
+        const hd = await p.locator('.nb[data-id="d_p1"] .nb-handle').boundingBox().catch(() => null), sx = Math.min(hr.x - 12, hd && hd.width ? hd.x - 4 : hr.x - 12); // 글 바깥 여백 = 끌기 손잡이보다 왼쪽 (손잡이에서 누르면 블록 끌기예요)
+        await p.mouse.move(sx, r1.y + 2); await p.mouse.down(); await p.mouse.move(hr.x + 40, r2.y + r2.height - 2, { steps: 6 }); await p.mouse.up();
         const pickedN = await p.evaluate(() => [...document.querySelectorAll(".nb-picked")].map((x) => x.dataset.id).join(","));
         await p.keyboard.press("Delete"); await sleep(200);
         const gone = await p.evaluate(() => !document.querySelector('.nb[data-id="d_p1"]') && !document.querySelector('.nb[data-id="d_p2"]'));
@@ -1539,11 +1559,11 @@ try {
       errs = [];
       await hop("#/sw/vg/vg-embeddings/c06", "#dv-read h1", 900);
       await p.evaluate(() => document.querySelector("#main").scrollTo(0, 700)); await sleep(500);
-      await p.click('a.rail-btn[data-nav="calendar"]'); await sleep(1300);
+      await dockGo("calendar"); await sleep(1300);
       const away = await p.evaluate(() => location.hash);
-      await p.click('a.rail-btn[data-nav="dev"]'); await sleep(2000);
+      await dockGo("dev"); await sleep(2000);
       const back = await p.evaluate(() => ({ hash: location.hash, top: Math.round(document.querySelector("#main").scrollTop) }));
-      await p.click('a.rail-btn[data-nav="dev"]'); await sleep(900);
+      await dockGo("dev"); await sleep(900);
       const up = await p.evaluate(() => location.hash);
       ok(/^#\/calendar\//.test(away) && back.hash === "#/sw/vg/vg-embeddings/c06" && Math.abs(back.top - 700) < 40 && up === "#/sw/vg" && !errs.length,
         `${tv} · 보던 곳 그대로 — Plan(${away}) 갔다 Code Flow → ${back.hash} · 스크롤 ${back.top} · 한 번 더 누르면 ${up}${errs.length ? " — " + errs[0] : ""}`);
@@ -1559,7 +1579,7 @@ try {
       const head = () => p.evaluate(() => document.querySelector(".c-shead span")?.textContent || "");
       await go("#/", 1800);
       const tip = await p.evaluate(() => document.querySelector('a.rail-btn[data-nav="cim"]')?.dataset.tip || "");
-      await p.click('a.rail-btn[data-nav="cim"]'); await p.waitForSelector(".c-today", { timeout: 10000 }).catch(() => {}); await sleep(600);
+      await dockGo("cim"); await p.waitForSelector(".c-today", { timeout: 10000 }).catch(() => {}); await sleep(600);
       const intro = await p.evaluate(() => !document.querySelector("#c-intro")?.hidden);
       await p.click("[data-inext]"); await p.click("[data-inext]"); await p.click("[data-inext]"); await sleep(200);
       const d0 = await p.evaluate(() => ({ h: location.hash, closed: document.querySelector("#c-intro").hidden, pick: !!document.querySelector("#c-exam"), steps: document.querySelectorAll(".c-steps > div").length, subj: document.querySelectorAll(".c-subj > div").length, go: document.querySelector("#c-start")?.textContent || "", tabs: document.querySelectorAll(".c-tabbar a").length }));
@@ -1681,10 +1701,10 @@ try {
       await hop("#/cim/study/s3c7/12", "#k-s3c7-12", 800);
       await p.evaluate(() => document.querySelector("#main").scrollTo(0, 400)); await sleep(500);
       const top0 = await p.evaluate(() => Math.round(document.querySelector("#main").scrollTop));
-      await p.click('a.rail-btn[data-nav="calendar"]'); await until(() => p.evaluate(() => location.hash.startsWith("#/calendar") && !!document.querySelector("#main > .host-calendar")), 5000); await sleep(300);
-      await p.click('a.rail-btn[data-nav="cim"]'); await until(() => p.evaluate((t) => location.hash === "#/cim/study/s3c7/12" && Math.abs(document.querySelector("#main").scrollTop - t) < 60, top0), 5000);
+      await dockGo("calendar"); await until(() => p.evaluate(() => location.hash.startsWith("#/calendar") && !!document.querySelector("#main > .host-calendar")), 5000); await sleep(300);
+      await dockGo("cim"); await until(() => p.evaluate((t) => location.hash === "#/cim/study/s3c7/12" && Math.abs(document.querySelector("#main").scrollTop - t) < 60, top0), 5000);
       const back = await p.evaluate(() => ({ h: location.hash, top: Math.round(document.querySelector("#main").scrollTop) }));
-      await p.click('a.rail-btn[data-nav="cim"]'); await until(() => p.evaluate(() => location.hash === "#/cim/study"), 4000);
+      await dockGo("cim"); await until(() => p.evaluate(() => location.hash === "#/cim/study"), 4000);
       const up = await p.evaluate(() => location.hash);
       ok(back.h === "#/cim/study/s3c7/12" && top0 > 100 && Math.abs(back.top - top0) < 60 && up === "#/cim/study" && !errs.length, `${tv} · CIM 보던 곳 그대로 — ${back.h} · 스크롤 ${top0}→${back.top} · 한 번 더 → ${up}${errs.length ? " — " + errs[0] : ""}`);
       await p.evaluate(() => { localStorage.removeItem("trio-dock-last"); localStorage.removeItem("cim-ai-open"); localStorage.removeItem("cim-ai-size"); Object.keys(localStorage).filter((k) => k.startsWith("cim-intro:")).forEach((k) => localStorage.removeItem(k)); });

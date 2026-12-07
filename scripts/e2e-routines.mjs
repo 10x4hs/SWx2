@@ -52,13 +52,11 @@ export async function routinesE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs }) {
 
     // 4) 끄기 → 앞으로 할 것 빠짐 · 삭제
     await go("#/routines", ".rt-card");
-    const sw = await p.$(`.rt-card[data-id="${r0?.id}"] .rt-on`);
-    await sw?.click();
+    await p.locator(`.rt-card[data-id="${r0?.id}"] .rt-on`).click(); // 목록이 다시 그려져도 그때 있는 스위치를 눌러요
     await p.waitForSelector(`.rt-card.off[data-id="${r0?.id}"]`, { timeout: 6000 }).catch(() => {});
     const n1 = (await inst()).filter((x) => !x.done && x.period > "D:" + D).length;
     p.once("dialog", (d) => d.accept());
-    const more = await p.$(`.rt-card[data-id="${r0?.id}"] .row-more`);
-    await more?.click(); await p.waitForSelector('.cm [data-k="del"]', { timeout: 3000 }).catch(() => {});
+    await p.locator(`.rt-card[data-id="${r0?.id}"] .row-more`).click(); await p.waitForSelector('.cm [data-k="del"]', { timeout: 3000 }).catch(() => {});
     await p.click('.cm [data-k="del"]').catch(() => {});
     await p.waitForFunction((id) => !document.querySelector(`.rt-card[data-id="${id}"]`), r0?.id, { timeout: 6000 }).catch(() => {});
     const left = (await mine()).filter((r) => r.id === r0?.id).length;

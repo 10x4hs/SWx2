@@ -10,22 +10,24 @@ import { NAV_FEATURE, loadFeatures } from "./features.js";
 import { navHref } from "./dock-memory.js";
 import { setOffDock, isOffDock } from "./dock-apps.js";
 
-let ctx, redraw, here, off = [], locked = [];
+let ctx, redraw, here, promote, off = [], locked = [], over = 0, phone = false; // over: 폰 Dock 에서 앞 5칸 뒤로 밀린 칸 수 (phone-dock.js)
 const LOCK = `<svg width="9" height="10" viewBox="0 0 9 10" aria-hidden="true"><rect x="0.5" y="4.2" width="8" height="5.3" rx="1.4" fill="currentColor"/><path d="M2.3 4.4V3a2.2 2.2 0 0 1 4.4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`;
 const icOf = (n) => n.img ? `<span class="app-ic ic-img ic-${n.key}"><img src="${n.img}" alt="" draggable="false" decoding="async"></span>` : appIcon(n.icon || n.key);
 const pop = () => $("#dock-more-pop"), btn = () => $("#dock-more-btn");
 
 // Dock 이 그릴 타일 (뺀 앱 · 잠긴 앱이 없으면 빈 글자 = 타일 없음). 지금 화면이 그 앱 중 하나면 타일에 '지금 여기' 점
-export function moreTile(offList, lockedList, curNav) {
-  off = offList; locked = lockedList;
-  if (!off.length && !locked.length) { closeMore(false); return ""; }
-  const open = !!pop() && !pop().hidden, count = [off.length ? `Dock 에서 뺀 앱 ${off.length}개` : "", locked.length ? `잠긴 앱 ${locked.length}개` : ""].filter(Boolean).join(" · ");
-  return `<button type="button" class="rail-btn dock-more-btn" id="dock-more-btn" aria-haspopup="dialog" aria-expanded="${open}" aria-controls="dock-more-pop" aria-label="더보기 · ${count}" data-tip="더보기"${isHere(curNav) ? ` aria-current="page"` : ""}>${appIcon("more")}</button>`;
+export function moreTile(offList, lockedList, curNav, overCount = 0, onPhone = false) {
+  off = offList; locked = lockedList; over = overCount; phone = onPhone;
+  if (!off.length && !locked.length && !over && !phone) { closeMore(false); return ""; } // 폰은 늘 — 검색 · 타이머 · 페이지 추가가 이 창 안에 있어요
+  const open = !!pop() && !pop().hidden, count = [off.length ? `Dock 에서 뺀 앱 ${off.length}개` : "", locked.length ? `잠긴 앱 ${locked.length}개` : "", over ? `앱 ${over}개 더` : ""].filter(Boolean).join(" · ");
+  return `<button type="button" class="rail-btn dock-more-btn" id="dock-more-btn" aria-haspopup="dialog" aria-expanded="${open}" aria-controls="dock-more-pop" aria-label="더보기 · ${count}" data-tip="더보기"${inLists(curNav) ? ` aria-current="page"` : ""}>${appIcon("more")}<span class="dock-ping" aria-hidden="true"></span></button>`;
 }
-const isHere = (nav) => [...off, ...locked].some((n) => n.key === nav);
+// 지금 화면이 더보기 쪽 앱이면 (뺀 앱 · 잠긴 앱 · 폰에서 앞 5칸 뒤로 밀린 칸) 타일에 점 — 밀린 칸은 다시 그린 뒤 dock.js 가 붙여요
+const inLists = (nav) => [...off, ...locked].some((n) => n.key === nav);
+const isHere = (nav) => inLists(nav) || !!(nav && document.querySelector(`#dock-list > .ph-over [data-nav="${CSS.escape(nav)}"], #dock-list > .ph-over[data-nav="${CSS.escape(nav)}"]`));
 
 export function initDockMore(deps) {
-  ({ ctx, redraw, here } = deps);
+  ({ ctx, redraw, here, promote } = deps);
   document.addEventListener("click", (e) => {
     if (e.target.closest?.("#dock-more-btn")) { e.preventDefault(); pop() && !pop().hidden ? closeMore() : openMore(); return; }
     const p = pop(); if (p && !p.hidden && e.target.isConnected && !e.target.closest("#dock-more-pop")) closeMore(false);
@@ -53,17 +55,28 @@ function rows() {
   }).join("");
 }
 
+// 폰: 앞 5칸 뒤로 밀린 앱들 (Dock 의 아이콘을 그대로 복사 — id 만 떼요) + 검색 · 타이머 (폰 Dock 에서 이 창으로 옮겼어요)
+//   칸마다 '앞으로' 단추 — 누르면 그 칸이 Dock 맨 앞(선반)으로 와요 (폴더 안 앱이면 그 폴더째)
+function overGrid() {
+  if (!phone) return "";
+  const slots = [...document.querySelectorAll("#dock-list > .ph-over")];
+  const tile = (a, key) => { const c = a.cloneNode(true); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.removeAttribute("data-dock"); c.classList.remove("ph-over"); c.classList.add("dm-tile"); const name = esc(a.getAttribute("aria-label") || ""); c.insertAdjacentHTML("beforeend", `<span class="dm-name">${name}</span>`); return `<div class="dm-cell">${c.outerHTML}<button type="button" class="dm-front" data-front="${esc(key)}" aria-label="${name} Dock 앞으로" title="Dock 앞으로">↑</button></div>`; };
+  const cells = slots.flatMap((x) => (x.matches("a[data-nav]") ? [tile(x, x.dataset.dock)] : [...x.querySelectorAll("a[data-nav]")].map((a) => tile(a, x.dataset.dock))));
+  return `${cells.length ? `<div class="dm-grid" role="group" aria-label="앱">${cells.join("")}</div>` : ""}
+    <div class="dm-acts"><button type="button" class="btn ghost sm" data-act="search">검색</button><button type="button" class="btn ghost sm" data-act="timer">타이머</button>${document.querySelector(".rail-add") ? `<button type="button" class="btn ghost sm" data-act="add">페이지 추가</button>` : ""}</div>`;
+}
+
 function draw(p) {
   const what = locked.length ? "잠긴 앱은 사용 신청을 하면 관리자가 열어 줘요." : ""; // 뺀 앱 설명은 뺐어요 (2026-12-02)
   p.innerHTML = `<header class="dm-head"><h2 id="dock-more-t">더보기</h2>${what ? `<p>${what}</p>` : ""}</header>
-    <ul class="dm-list">${offRows()}${rows()}</ul>
+    ${overGrid()}${off.length || locked.length ? `<ul class="dm-list">${offRows()}${rows()}</ul>` : ""}
     ${off.length ? `<a class="dm-ask" href="#/settings/screen">Dock 에 보일 앱 고르기 →</a>` : ""}${locked.length ? `<a class="dm-ask" href="#/room/help">관리자에게 물어보기 →</a>` : ""}`;
 }
 // 창을 열거나 다시 그린 뒤 초점: 뺀 앱이 있으면 첫 앱 (Enter = 열기), 잠긴 앱만 있으면 예전처럼 첫 '사용 신청'
-const focusFirst = (p) => (off.length ? p.querySelector(".dm-app") : p.querySelector(".dm-req") || p.querySelector(".dm-app"))?.focus({ preventScroll: true });
+const focusFirst = (p) => (p.querySelector(".dm-tile") || (off.length ? p.querySelector(".dm-app") : p.querySelector(".dm-req") || p.querySelector(".dm-app")))?.focus({ preventScroll: true });
 
 function openMore() {
-  if (!off.length && !locked.length) return;
+  if (!off.length && !locked.length && !over && !phone) return;
   document.querySelectorAll("body > #dock-more-pop").forEach((x) => x.remove());
   const p = document.createElement("section");
   p.id = "dock-more-pop"; p.className = "dock-more-pop glass";
@@ -105,7 +118,11 @@ function putBack(key, i) {
 }
 
 async function onPick(e) {
-  if (e.target.closest(".dm-app, .dm-ask")) { closeMore(false); return; } // 앱 이름 → 그 앱 (잠긴 앱은 잠긴 화면 — 이유 쓰기 · 관리자에게 묻기)
+  if (e.target.closest(".dm-app, .dm-ask, .dm-tile")) { closeMore(false); return; }
+  const fr = e.target.closest("[data-front]"); // 폰: 밀린 칸을 Dock 맨 앞으로
+  if (fr) { e.stopPropagation(); closeMore(false); promote?.(fr.dataset.front); return; }
+  const act = e.target.closest("[data-act]"); // 폰: 검색 · 타이머 · 페이지 추가 (Dock 의 원래 버튼을 대신 눌러요)
+  if (act) { closeMore(false); (act.dataset.act === "add" ? document.querySelector(".rail-add") : document.getElementById(act.dataset.act === "search" ? "open-palette" : "timer-btn"))?.click(); return; } // 앱 이름 → 그 앱 (잠긴 앱은 잠긴 화면 — 이유 쓰기 · 관리자에게 묻기)
   const back = e.target.closest(".dm-back");
   if (back) { e.stopPropagation(); putBack(back.dataset.k, [...pop().querySelectorAll(".dm-back")].indexOf(back)); return; }
   const b = e.target.closest(".dm-req"); if (!b) return;
