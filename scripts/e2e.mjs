@@ -50,6 +50,7 @@ import { plannerE2E } from "./e2e-planner.mjs";
 import { routinesE2E } from "./e2e-routines.mjs";
 import { phoneGlassE2E } from "./e2e-phone-glass.mjs";
 import { phoneTouchE2E } from "./e2e-phone-touch.mjs";
+import { reportE2E } from "./e2e-report.mjs";
 import { portraitE2E } from "./e2e-portrait.mjs";
 import { section, count, aiMock, writeSummary } from "./lib/sections.mjs";
 
@@ -908,6 +909,11 @@ try {
     await sec("phone-touch", async () => {
     errs = [];
     await phoneTouchE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
+    });
+    // ---------- ㊲ 주간 리포트 (2026-12-08, scripts/e2e-report.mjs) — 목표 → 리포트 · ◀ 지난주 · 요약 · 날마다(50개 날 쪽 나눔) · MD 다운로드 · 인쇄는 종이만 ----------
+    await sec("report", async () => {
+    errs = [];
+    await reportE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs: () => errs });
     });
     // ---------- ㉛ 입장 화면 리퀴드 글래스 (2026-11-20, js/liquid-glass.js) — Chromium 에선 굴절 필터가 켜지고 변위 지도가 알약 크기, 반사광이 손가락을 따라가요 · 프리즘 띠 없음 ----------
     if (tv === "컴퓨터") await sec("gate-glass", async () => {

@@ -35,6 +35,7 @@ export function mount(root, ctx, r) {
           <a class="icon-btn sm" id="gl-prev" aria-label="이전">${icon.left(16)}</a>
           <a class="btn sm ghost" id="gl-now">지금</a>
           <a class="icon-btn sm" id="gl-next" aria-label="다음">${icon.right(16)}</a>
+          <a class="btn sm ghost" id="gl-report" hidden>리포트</a>
         </div>
       </header>
       <section class="gl-head">
@@ -66,6 +67,7 @@ export function mount(root, ctx, r) {
     $("#gl-next", root).href = `#/goals/${S.scope}/${shiftPeriod(S.key, 1).slice(2)}`;
     $("#gl-now", root).href = `#/goals/${S.scope}`;
     $("#gl-now", root).hidden = periodKey(S.scope, today()) === S.key;
+    const rep = $("#gl-report", root); rep.hidden = S.scope !== "week"; if (S.scope === "week") rep.href = `#/report/${S.key.slice(2)}`; // 이번 주 리포트 (PDF · MD)
     document.title = `${t.eye} · SWx2`;
   }
   function drawProg() {
