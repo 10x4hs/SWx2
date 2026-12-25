@@ -2,6 +2,11 @@
 //   규칙은 아직 시험 모드라 어겨도 안 막혀요 → 여기서는 첫 화면의 규칙을 '막는 모드'로 바꿔 끼운 창에서 돌려 봐요 (정말 막아도 움직이는지)
 //   1) 감시가 진짜로 잡는지 (일부러 어기기)  2) 밝기는 모듈 없이도 첫 화면 전에  3) 모듈이 안 이어지면 한 번만 다시 불러요
 //   4) 논문 옛 주소 · 현황판  5) 수식은 우리 서버 KaTeX  6) 저장 없이 미리보기  7) 회원 파일은 앱 화면의 스크립트가 못 돼요  8) Dock 파비콘 실패 → 🔗
+//   9) 배포본 서비스 워커가 캐시로 연 두 번째 방문에도 보안 머리말과 두 규칙이 걸려요
+import { createServer, request as rawRequest } from "node:http";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { PROBE } from "./lib/csp-watch.mjs";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FILES = {
   "index.html": `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head><body><p id="t">아직</p><p id="d"></p><script src="app.js"></script></body></html>`,
@@ -19,7 +24,7 @@ const DRAFT = `(async () => { const o = { text: "고친 것" };
 export async function cspE2E({ browser, csp, BASE, H, ok, tv, w, h, user, until }) {
   const POLICY = (await (await fetch(BASE + "/")).headers).get("content-security-policy-report-only") || "";
   const c = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block" });
-  let page = null;
+  let page = null; const from = csp.seen.length; // 앞 구역이 낸 위반은 건드리지 않아요 (맨 끝에서 다 같이 봐요)
   try {
     await c.route((u) => u.origin === new URL(BASE).origin && /^\/(papers\/(easy|embed))?$/.test(u.pathname), async (route) => { const r = await route.fetch({ maxRedirects: 0 }); await route.fulfill({ response: r, headers: { ...r.headers(), "content-security-policy": r.headers()["content-security-policy"] + "; " + POLICY.split(";")[0] } }); });
     await c.request.post(BASE + "/api/auth/login", { headers: H, data: { username: user } });
@@ -28,16 +33,16 @@ export async function cspE2E({ browser, csp, BASE, H, ok, tv, w, h, user, until 
     const open = async (hash, sel) => { await p.goto("about:blank"); await p.goto(BASE + "/" + hash); return p.waitForSelector(sel, { timeout: 12000 }).then(() => true, () => false); };
 
     // 1) 감시
-    csp.take();
-    const home = await open("#/", "#main > .host:not(:empty)");
-    const quiet = csp.take();
+    const home = await open("#/", "#main > .host:not(:empty)"), quiet = csp.seen.length - from;
+    await p.goto(BASE + PROBE); await p.waitForSelector("#main > .host:not(:empty)", { timeout: 12000 }); // 일부러 어기는 것은 이 주소에서만 (다른 위반과 안 섞이게)
     const ran = await p.evaluate(async () => {
       const s = document.createElement("script"); s.textContent = "window.__inline = 1"; document.head.append(s);
       const d = document.createElement("div"); d.innerHTML = `<img src="data:," onerror="window.__attr = 1">`; document.body.append(d);
       await new Promise((r) => setTimeout(r, 300)); d.remove(); s.remove(); return [window.__inline, window.__attr];
     });
-    const caught = await until(async () => (csp.seen.length >= 4 ? csp.take() : null)) || csp.take(); // 막는 규칙 · 시험 모드가 하나씩
-    ok(home && !quiet.length && ran.every((x) => x === undefined) && ["enforce", "report"].every((m) => ["script-src-elem", "script-src-attr"].every((r) => caught.some((v) => v.mode === m && v.rule === r))), `${tv} · script-src — 막아도 홈이 뜨고(위반 ${quiet.length}), 일부러 넣은 인라인 스크립트 · onerror= 는 막히고 감시에 잡혀요 (${caught.length})`);
+    await until(() => csp.probe.length >= 4); await sleep(300);
+    const caught = csp.probe.splice(0).map((v) => `${v.mode} ${v.rule}`).sort().join(); // 막는 규칙 · 시험 모드가 하나씩, 그 밖의 것은 없어야 해요
+    ok(home && !quiet && ran.every((x) => x === undefined) && caught === "enforce script-src-attr,enforce script-src-elem,report script-src-attr,report script-src-elem", `${tv} · script-src — 막아도 홈이 뜨고(위반 ${quiet}), 일부러 넣은 인라인 스크립트 · onerror= 는 막히고 감시에 잡혀요 (${caught})`);
 
     // 2) 밝기: app.js 가 안 와도 boot-theme.js 가 첫 화면 전에 맞춰 둬요
     await c.route("**/js/app.js", (r) => r.abort());
@@ -90,10 +95,14 @@ export async function cspE2E({ browser, csp, BASE, H, ok, tv, w, h, user, until 
     ok(got && ["cookie", "parent", "api", "out"].every((k) => got[k] === "막힘") && got.origin === "null" && /allow-scripts/.test(box) && !/allow-same-origin/.test(box), `${tv} · 미리보기 울타리 — 쿠키 · 앱 화면 · 앱 API · 바깥 주소 모두 막힘 (${box})`);
 
     // 6-1) 페이지 코드가 스스로 새로 고쳐도 고친 내용이 다시 보여요 · 열쇠(주소의 k) 없이 달라고 하면 안 줘요 (틀이 다른 사이트로 옮겨 간 뒤)
-    const asked = await frame()?.evaluate(() => new Promise((done) => { let n = 0; addEventListener("message", (e) => { if (e.data?.type === "preview") n++; }); for (const k of [undefined, "", "0"]) parent.postMessage({ trio: true, type: "preview-ready", k }, "*"); setTimeout(() => done(n), 400); })).catch(() => null);
-    await frame()?.evaluate(() => { setTimeout(() => location.reload(), 0); }).catch(() => {}); await sleep(300);
-    const again = await until(() => frame()?.evaluate(() => { const t = document.getElementById("t"); return !!t?.textContent.startsWith("{") && JSON.parse(t.textContent).text === "고친 것"; }).catch(() => false), 6000);
-    ok(asked === 0 && again, `${tv} · 미리보기 안에서 새로 고침 — 고친 내용이 다시 보여요 (${!!again}) · 열쇠 없이 부르면 ${asked}번 줘요`);
+    const asked = await frame()?.evaluate(() => new Promise((done) => { let n = 0; addEventListener("message", (e) => { if (e.data?.type === "preview") n++; }); for (const k of [undefined, "", "0"]) { const c = new MessageChannel(); c.port1.onmessage = () => n++; parent.postMessage({ trio: true, type: "preview-ready", k }, "*", [c.port2]); } setTimeout(() => done(n), 400); })).catch(() => null);
+    // 누른 뒤에 더 고친 것(B)은 다시 누르기 전까지 안 가요: 틀이 새로 고쳐도 누른 순간의 내용(A)
+    const text = () => frame()?.evaluate(() => { const t = document.getElementById("t"); return t?.textContent.startsWith("{") ? JSON.parse(t.textContent).text : ""; }).catch(() => "");
+    await p.fill("#up-code", DRAFT.replace("고친 것", "더 고친 것"));
+    await frame()?.evaluate(() => { document.getElementById("t").textContent = ""; setTimeout(() => location.reload(), 0); }).catch(() => {});
+    const again = await until(text, 6000);
+    await p.click("#up-code-run"); const next = await until(async () => { const x = await text(); return x && x !== "고친 것" ? x : null; }, 6000);
+    ok(asked === 0 && again === "고친 것" && next === "더 고친 것", `${tv} · 미리보기 안에서 새로 고침 — 누른 순간의 내용 "${again}" · 다시 누르면 "${next}" · 열쇠 없이 부르면 ${asked}번 줘요`);
 
     // 6-2) 틀은 우리 앱이 준 것만, 한 번만 받아요. 바로 열면 아무것도 안 해요
     const tok = (await (await c.request.get(BASE + `/api/pages/${page.id}/file-token`)).json()).token, host = `${BASE}/pf/${page.id}/~${tok}/index.html?preview=1`;
@@ -141,6 +150,44 @@ export async function cspE2E({ browser, csp, BASE, H, ok, tv, w, h, user, until 
       const icon = await until(() => p.evaluate((id) => document.querySelector(`[data-page="${id}"] .page-emoji`)?.textContent, fav.id), 6000);
       ok(fav.icon.startsWith("https://") && icon === "🔗", `${tv} · Dock 파비콘을 못 받으면 ${icon || "빈칸"}`);
     } finally { await c.request.patch(BASE + "/api/me", { headers: H, data: { dock_order: null } }); await c.request.delete(BASE + "/api/pages/" + fav.id, { headers: H }); }
-    ok(!csp.seen.length, `${tv} · 막는 모드로 돌아본 화면의 위반 ${csp.seen.length}건${csp.seen.length ? " — " + csp.take().map(csp.show).slice(0, 5).join(" / ") : ""}`);
+    // 9) 배포본 서비스 워커
+    await swHeaders({ browser, BASE, ok, tv, w, h });
+    const mine = csp.seen.slice(from);
+    ok(!mine.length, `${tv} · 막는 모드로 돌아본 화면의 위반 ${mine.length}건${mine.length ? " — " + mine.map(csp.show).slice(0, 5).join(" / ") : ""}`);
   } finally { if (page) await c.request.delete(BASE + "/api/pages/" + page.id, { headers: H }).catch(() => {}); await c.close(); }
+}
+
+// 배포본의 서비스 워커(버전 · 목록 · 지문을 deploy.sh 처럼 찍은 것)를 개발 서버 앞에 끼워서: 캐시로 연 첫 화면에도 public/_headers 의 /* 머리말이 그대로 있고, 두 규칙이 정말 걸려요
+async function swHeaders({ browser, BASE, ok, tv, w, h }) {
+  const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8"), list = (a) => execFileSync(process.execPath, ["scripts/assets.mjs", a], { encoding: "utf8" });
+  const sw = read("public/sw.js").replace(/const VERSION = "[^"]*"/, 'const VERSION = "vtest"').replace(/const PRECACHE = \[[^\]]*\]/, () => "const PRECACHE = " + list("--list")).replace(/const HASHES = \{[^}]*\}/, () => "const HASHES = " + list("--hashes"));
+  const block = read("public/_headers").split(/^\/\*$/m)[1].split("\n").map((l) => /^\s+([\w-]+):\s*(.+)$/.exec(l)).filter(Boolean).map((m) => [m[1].toLowerCase(), m[2].trim()]);
+  const front = createServer((q, r) => {
+    if (q.url === "/sw.js") return r.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-cache" }).end(sw);
+    q.pipe(rawRequest(BASE + q.url, { method: q.method, headers: q.headers }, (x) => { r.writeHead(x.statusCode, x.rawHeaders); x.pipe(r); }).on("error", () => r.destroy()));
+  });
+  await new Promise((r) => front.listen(0, "127.0.0.1", r));
+  const AT = `http://127.0.0.1:${front.address().port}`, c = await browser.newContext({ viewport: { width: w, height: h } });
+  try {
+    const p = await c.newPage();
+    const visit = async (path) => { const r = await p.goto(AT + path); const head = await r.allHeaders(); return { sw: r.fromServiceWorker(), bad: block.filter(([k, v]) => head[k] !== v).map(([k]) => k) }; };
+    // 예전 배포본이 머리말 없이 담아 둔 첫 화면이 있는 브라우저에서 시작해요
+    await p.goto(AT + "/icons/icon-192.png");
+    await p.evaluate(async () => { const b = await (await fetch("/")).text(); await (await caches.open("dsm-static-vold")).put("/", new Response(b, { headers: { "content-type": "text/html; charset=utf-8" } })); });
+    await visit("/"); const ctl = await p.waitForFunction(() => navigator.serviceWorker.controller && caches.keys().then((k) => k.includes("dsm-static-vtest") && !k.includes("dsm-static-vold")), null, { timeout: 30000 }).then(() => true, () => false);
+    const a = await visit("/"), b = await visit("/index.html");
+    // 막는 규칙(base-uri)과 시험 규칙(script-src)이 캐시로 연 문서에서 걸리는지
+    const hit = await p.evaluate(async () => {
+      const out = new Set(); addEventListener("securitypolicyviolation", (e) => out.add(e.disposition + " " + e.effectiveDirective));
+      const base = document.createElement("base"); base.href = "https://evil.example/"; document.head.prepend(base); const moved = document.baseURI.startsWith("https://evil"); base.remove();
+      const s = document.createElement("script"); s.textContent = "1"; document.head.append(s); s.remove();
+      await new Promise((r) => setTimeout(r, 300)); return { moved, rules: [...out].sort().join() };
+    });
+    // 지금 버전 캐시에 머리말 없는 것이 들어 있어도 안 써요 (서버에 새로 받아 바꿔 담아요)
+    await p.evaluate(async () => { const c = await caches.open("dsm-static-vtest"), t = await (await c.match("/")).text(); await c.put("/", new Response(t, { headers: { "content-type": "text/html; charset=utf-8" } })); });
+    const bare = await visit("/");
+    const back = await p.waitForFunction(() => caches.open("dsm-static-vtest").then((c) => c.match("/")).then((r) => r.headers.has("content-security-policy")), null, { timeout: 8000 }).then(() => true, () => false);
+    ok(ctl && block.length >= 7 && a.sw && b.sw && !a.bad.length && !b.bad.length && !hit.moved && hit.rules === "enforce base-uri,report base-uri,report script-src-elem" && !bare.bad.length && back,
+      `${tv} · 배포본 서비스 워커 — 캐시로 연 첫 화면(${a.sw} · ${b.sw})에 머리말 ${block.length}개 모두${[...a.bad, ...b.bad].length ? " 빠짐: " + [...new Set([...a.bad, ...b.bad])].join(", ") : ""} · 걸린 규칙 ${hit.rules} · 머리말 없는 옛 캐시는 안 써요 (${ctl} · ${!bare.bad.length} · ${back})`);
+  } finally { await c.close(); front.close(); front.closeAllConnections?.(); }
 }

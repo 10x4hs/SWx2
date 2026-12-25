@@ -31,9 +31,9 @@ test("http 첫 화면은 같은 주소의 https 로 영구 이동 (길 · 쿼리
 test("http 로 온 나머지 Worker 주소는 넘기지 않고 JSON 으로 거절 — 로그인 · DB · 크론 전에", async () => {
   const auth = { authorization: "Bearer " + "x".repeat(40), cookie: "trio=x", "x-trio": "1" };
   const cases = [["GET", "/api/me"], ["POST", "/api/auth/login"], ["GET", "/api/v1"], ["GET", "/api/v1/plans/today"], ["OPTIONS", "/api/v1/plans/today"], ["POST", "/mcp"], ["GET", "/oauth/authorize?x=1"], ["POST", "/oauth/token"],
-    ["GET", "/.well-known/oauth-authorization-server"], ["GET", "/pf/a/index.html"], ["GET", "/px/t/aaaa"], ["GET", "/api/room/ws"], ["POST", "/"]];
-  for (const [method, p] of cases) {
-    const r = await call(`http://${HOST}${p}`, { method, headers: { ...auth, ...(p.endsWith("/ws") ? { upgrade: "websocket" } : {}) } });
+    ["GET", "/.well-known/oauth-authorization-server"], ["GET", "/pf/a/index.html"], ["GET", "/px/t/aaaa"], ["GET", "/api/room/ws"], ["GET", "/", "ws"], ["GET", "/index.html?a=1", "ws"], ["POST", "/"]];
+  for (const [method, p, ws] of cases) {
+    const r = await call(`http://${HOST}${p}`, { method, headers: { ...auth, ...(ws || p.endsWith("/ws") ? { upgrade: "WebSocket" } : {}) } });
     assert.equal(r.status, 403, method + " " + p);
     assert.equal(r.headers.get("location"), null);
     assert.match(r.headers.get("content-type"), /^application\/json/);

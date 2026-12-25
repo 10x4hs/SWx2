@@ -180,7 +180,7 @@ async function navigate(event) {
     const path = new URL(event.request.url).pathname;
     if (path === "/" || path === "/index.html") {
       const hit = await (await caches.open(STATIC_CACHE)).match("/");
-      if (hit) return hit;
+      if (hit && hit.headers.has("content-security-policy")) return hit; // 보안 머리말 없이 담긴 것(예전 방식)은 안 써요 → 아래에서 서버에 새로 받아 바꿔 담아요
     }
   }
   // 앱은 해시 주소(#/…)라 앱 화면은 항상 "/" 예요. 그 밖의 HTML(논문 쉽게 읽기 · 노트 속 현황판 iframe · OAuth 화면)은
@@ -246,10 +246,14 @@ async function staticNetworkFirst(req) {
 
 // ---------- helpers ----------
 // 리다이렉트 표시가 붙은 응답을 navigate 에 돌려주면 크롬이 막아서, 본문을 새 Response 로 옮겨 담아요.
+// 머리말은 그대로 옮겨요: CSP(막는 것 · 시험) · X-Frame-Options … 가 빠지면, 캐시로 여는 두 번째 방문부터 규칙 없이 떠요.
+// 몸통을 풀어 담아서 안 맞게 되는 것(압축 · 길이)과, 캐시 찾기를 어긋나게 하는 vary 만 빼요
+const DROP_HEADERS = ["content-encoding", "content-length", "transfer-encoding", "vary"];
 async function putDocument(cache, res) {
   if (!res.ok) throw new Error("shell " + res.status);
-  const body = await res.blob();
-  const init = { status: 200, headers: { "content-type": res.headers.get("content-type") || "text/html; charset=utf-8" } };
+  const headers = new Headers(res.headers); for (const k of DROP_HEADERS) headers.delete(k);
+  if (!headers.has("content-type")) headers.set("content-type", "text/html; charset=utf-8");
+  const body = await res.blob(), init = { status: 200, headers };
   await cache.put("/", new Response(body, init));
   await cache.put("/index.html", new Response(body, init));
 }

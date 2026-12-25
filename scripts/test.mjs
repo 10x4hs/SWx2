@@ -96,7 +96,9 @@ try {
   if (plan.smoke !== false) results.push(await run("smoke", "scripts/smoke.mjs", secEnv(plan.smoke)));
   if (plan.e2e !== false) {
     const list = plan.e2e === null ? ALL.e2e : plan.e2e;
-    const chunks = Array.from({ length: Math.min(shards, Math.max(1, list.length)) }, (_, i) => list.filter((_, j) => j % shards === i));
+    // 앞 구역이 만든 것을 쓰는 구역(needs)은 그 구역과 같은 갈래로 (갈라지면 늘 실패해요)
+    const root = (s) => { const n = (MAP.needs?.e2e?.[s] || []).find((x) => list.includes(x)); return n ? root(n) : s; }, roots = [...new Set(list.map(root))];
+    const chunks = Array.from({ length: Math.min(shards, Math.max(1, roots.length)) }, (_, i) => list.filter((s) => roots.indexOf(root(s)) % shards === i));
     const jobs = [];
     for (const vp of viewports) chunks.forEach((ch, i) => {
       const whole = plan.e2e === null && shards === 1;

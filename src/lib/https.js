@@ -13,7 +13,8 @@ const LOCAL = /^(localhost|\[::1\]|0\.0\.0\.0|127(\.\d+){3}|10(\.\d+){3}|192\.16
 // http 요청이면 대신 줄 응답, 그대로 지나가도 되면 null. 로그인 · DB · 크론보다 먼저 불러요
 export function httpsGate(req, url) {
   if (url.protocol !== "http:" || LOCAL.test(url.hostname)) return null;
-  if (FIRST_SCREEN.has(url.pathname) && (req.method === "GET" || req.method === "HEAD")) {
+  const ws = /websocket/i.test(req.headers.get("upgrade") || ""); // 웹소켓은 첫 화면 주소로 와도 넘기지 않아요
+  if (!ws && FIRST_SCREEN.has(url.pathname) && (req.method === "GET" || req.method === "HEAD")) {
     const to = new URL(url); to.protocol = "https:";
     return new Response(null, { status: 301, headers: { location: to.toString() } });
   }
