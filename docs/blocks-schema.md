@@ -35,7 +35,7 @@ Block = `{ "id": "b_xxxxxxxx", "type": "...", "text": "inline md", "props": {}, 
 ## Columns & math
 - `columns` → `column` → blocks. A `column` may only sit directly in `columns`; `columns` can't be nested inside a column; max 3 columns (`MAX_COLS` in md.js). The editor dissolves a column that becomes empty and unwraps `columns` left with one column.
 - Insert: "/" → "2 columns" / "3 columns", or drag a block's ⋮⋮ to the left/right edge of another block (inside a column this adds a column next to it). Columns stack under 600px width.
-- KaTeX 0.16.11 (`public/js/blocks/math.js`) loads from cdn.jsdelivr.net only when the rendered note contains an equation block or inline `$...$`.
+- KaTeX 0.16.11 (`public/js/blocks/math.js`) loads only when the rendered note contains an equation block or inline `$...$`. The script is ours (`public/vendor/katex/`, because `script-src` allows no CDN); its CSS and fonts still come from cdn.jsdelivr.net. Upgrade both to the same version.
 
 ## Databases
 A database is a note with `notes.kind = 'database'` and `notes.db` JSON:
