@@ -1,6 +1,6 @@
 // SWx2 API — Cloudflare Worker + D1.
 import "./lib/budget.js"; // 맨 먼저: fetch 를 세는 포장 (크론 예산)
-// Static files in ./public are served by the assets binding; only /api/* reaches this code.
+// Static files in ./public are served by the assets binding; only assets.run_worker_first in wrangler.jsonc reaches this code (the first screen, for https, and the API paths).
 import { registerAi } from "./ai.js";
 import { registerBrain } from "./brain.js";
 import { registerEnglish } from "./english.js";
@@ -44,43 +44,14 @@ import { registerRecords } from "./records.js";
 import { registerApiKeys, handleV1 } from "./apikeys.js";
 import { registerAvatar } from "./avatar.js";
 import { aiMockOn, mockEnv } from "./lib/aimock.js";
+import { httpsGate, withHsts } from "./lib/https.js";
+import { scriptGate } from "./lib/script-gate.js";
 export { RoomHub } from "./hub.js"; // Durable Object 클래스는 main 모듈에서 내보내야 해요
 
 export default {
   async fetch(req, env, ec) {
     const url = new URL(req.url);
-    // 아이디만으로 들어가기(PASSWORDLESS=1)는 내 컴퓨터(localhost)에서만 — 배포본 설정에 실수로 들어가도 꺼져요
-    if (env.PASSWORDLESS === "1" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) env = { ...env, PASSWORDLESS: "0" };
-    if (aiMockOn(env, url)) env = mockEnv(env); // 로컬 검사만: 가짜 AI (src/lib/aimock.js)
-    // OAuth 2.1 (ChatGPT · claude.ai 커넥터처럼 OAuth 로만 붙는 MCP 앱)
-    if (url.pathname.startsWith("/.well-known/") || url.pathname.startsWith("/oauth/")) {
-      try { const r = await handleOAuth(req, env, url, { sessionUser, loginWith }); if (r) return r; }
-      catch (e) { console.error("oauth", e); return json({ error: "server_error", error_description: "서버에서 문제가 생겼어요." }, 500); }
-    }
-    // MCP (어떤 MCP 클라이언트든): Bearer 토큰(직접 만든 토큰 또는 OAuth)으로 로그인, 앱 API 를 안에서 그대로 불러요
-    if (url.pathname === "/mcp") {
-      try { return await handleMcp(req, env, ec, { tokenUser, internal: internalCall }); }
-      catch (e) { console.error("mcp", e); return json({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "서버에서 문제가 생겼어요." } }, 500); }
-    }
-    if (url.pathname.startsWith("/px/")) { // 내장 브라우저(프록시, 실험) — 토큰은 주소 안에
-      try { return await handleProxy(req, env, url); }
-      catch (e) { console.error("px", e); return new Response("프록시에서 문제가 생겼어요.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } }); }
-    }
-    if (url.pathname.startsWith("/pf/")) { // Dock 사용자 페이지 파일 (sandbox iframe 이 불러요)
-      try { return await servePageFile(req, env, url, () => sessionUser(req, env)); } // 로그인은 파일 토큰이 없을 때만 찾아봐요
-      catch (e) { console.error("pf", e); return new Response("서버에서 문제가 생겼어요.", { status: 500 }); }
-    }
-    // 바깥 사이트용 읽기 전용 REST: 개인 API 키(Bearer)만 · CORS * · 쿠키는 안 봐요 (보통 /api 와 완전히 따로)
-    if (url.pathname === "/api/v1" || url.pathname.startsWith("/api/v1/")) return handleV1(req, env, url);
-    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
-    ec.waitUntil(cronCatchUp(env).catch((e) => console.log("크론 대신 실패", String(e?.message || e))));
-    try {
-      return await route(req, env, url, ec);
-    } catch (e) {
-      if (e instanceof HttpError) return json({ ...(e.extra || {}), error: e.message }, e.status);
-      console.error(e);
-      return json({ error: "서버에서 문제가 생겼어요. 잠시 후 다시 시도해 주세요." }, 500);
-    }
+    return httpsGate(req, url) || withHsts(await handle(req, env, ec, url), url); // http 는 아무 일도 하기 전에 돌려보내요
   },
   // wrangler.jsonc 의 triggers.crons — 무엇이 언제 도는지는 src/cron.js 맨 위에 있어요
   async scheduled(event, env, ec) {
@@ -90,6 +61,43 @@ export default {
       .catch((e) => console.log("크론 실패", event.cron, String(e?.message || e))));
   },
 };
+
+async function handle(req, env, ec, url) {
+  // 아이디만으로 들어가기(PASSWORDLESS=1)는 내 컴퓨터(localhost)에서만 — 배포본 설정에 실수로 들어가도 꺼져요
+  if (env.PASSWORDLESS === "1" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) env = { ...env, PASSWORDLESS: "0" };
+  if (aiMockOn(env, url)) env = mockEnv(env); // 로컬 검사만: 가짜 AI (src/lib/aimock.js)
+  const no = scriptGate(req, url); // 회원 파일 · 프록시를 앱 화면의 스크립트로 부르는 요청
+  if (no) return no;
+  // OAuth 2.1 (ChatGPT · claude.ai 커넥터처럼 OAuth 로만 붙는 MCP 앱)
+  if (url.pathname.startsWith("/.well-known/") || url.pathname.startsWith("/oauth/")) {
+    try { const r = await handleOAuth(req, env, url, { sessionUser, loginWith }); if (r) return r; }
+    catch (e) { console.error("oauth", e); return json({ error: "server_error", error_description: "서버에서 문제가 생겼어요." }, 500); }
+  }
+  // MCP (어떤 MCP 클라이언트든): Bearer 토큰(직접 만든 토큰 또는 OAuth)으로 로그인, 앱 API 를 안에서 그대로 불러요
+  if (url.pathname === "/mcp") {
+    try { return await handleMcp(req, env, ec, { tokenUser, internal: internalCall }); }
+    catch (e) { console.error("mcp", e); return json({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "서버에서 문제가 생겼어요." } }, 500); }
+  }
+  if (url.pathname.startsWith("/px/")) { // 내장 브라우저(프록시, 실험) — 토큰은 주소 안에
+    try { return await handleProxy(req, env, url); }
+    catch (e) { console.error("px", e); return new Response("프록시에서 문제가 생겼어요.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } }); }
+  }
+  if (url.pathname.startsWith("/pf/")) { // Dock 사용자 페이지 파일 (sandbox iframe 이 불러요)
+    try { return await servePageFile(req, env, url, () => sessionUser(req, env)); } // 로그인은 파일 토큰이 없을 때만 찾아봐요
+    catch (e) { console.error("pf", e); return new Response("서버에서 문제가 생겼어요.", { status: 500 }); }
+  }
+  // 바깥 사이트용 읽기 전용 REST: 개인 API 키(Bearer)만 · CORS * · 쿠키는 안 봐요 (보통 /api 와 완전히 따로)
+  if (url.pathname === "/api/v1" || url.pathname.startsWith("/api/v1/")) return handleV1(req, env, url);
+  if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req); // 첫 화면 (public/_headers 도 그대로 붙어 와요)
+  ec.waitUntil(cronCatchUp(env).catch((e) => console.log("크론 대신 실패", String(e?.message || e))));
+  try {
+    return await route(req, env, url, ec);
+  } catch (e) {
+    if (e instanceof HttpError) return json({ ...(e.extra || {}), error: e.message }, e.status);
+    console.error(e);
+    return json({ error: "서버에서 문제가 생겼어요. 잠시 후 다시 시도해 주세요." }, 500);
+  }
+}
 
 // ---------- routing ----------
 const WIDGET_PATH = /^\/(?:me|users|presence|plans(?:\/[A-Za-z0-9_-]+)?|widget\/stamp)$/;
@@ -163,7 +171,7 @@ registerTeams(on);
 registerFeatures(on);
 registerNotes(on);
 registerRecords(on);
-registerCustom(on); // Dock 아이콘 우클릭 → 내 CSS · HTML · JS
+registerCustom(on); // Dock 아이콘 우클릭 → 내 CSS · HTML
 registerFiles(on); // 노트 이미지 (R2)
 
 // ---------- AI chat ----------
