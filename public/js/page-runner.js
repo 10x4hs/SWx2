@@ -32,10 +32,12 @@ export function mountRunner(host, ctx, page, { preview = null } = {}) {
   f.className = "upage-frame"; f.title = page.title;
   if (page.kind === "url") return mountBrowser(host, ctx, page, f);
   f.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock");
+  // 미리보기 열쇠: 우리가 연 주소의 틀만 알아요 → 페이지 코드가 스스로 새로 고치면 고친 내용을 다시 주고, 틀이 다른 사이트로 옮겨 갔으면 안 줘요
+  const key = preview ? Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("") : "";
   // sandbox iframe 안의 하위 요청(style.css · app.js …)에는 로그인 쿠키가 안 붙어요 → 페이지 파일 토큰을 주소에 넣어요(/pf/<id>/~<토큰>/)
   const load = (token) => {
     const dir = `/pf/${encodeURIComponent(page.id)}/${token ? `~${token}/` : ""}`;
-    f.src = `${dir}index.html?${preview ? "preview=1" : "v=" + (page.updated_at || 0)}`;
+    f.src = `${dir}index.html?${preview ? "preview=1&k=" + key : "v=" + (page.updated_at || 0)}`;
   };
   api.pageFileToken(page.id).then((r) => load(r.token), () => load(null));
   host.replaceChildren(f);
@@ -72,8 +74,8 @@ export function mountRunner(host, ctx, page, { preview = null } = {}) {
     if (e.source !== f.contentWindow) return;
     const m = e.data; if (!m || !m.trio) return;
     if (m.type === "hello") { boot(); return; }
-    if (m.type === "preview-ready") { // 빈 틀(page-preview.js)이 떴어요 → 고친 내용을 한 번만 넘겨요 (페이지 코드가 iframe 을 다른 사이트로 옮긴 뒤 또 달라고 하면 안 줘요)
-      if (preview) { f.contentWindow.postMessage({ trio: true, type: "preview", html: previewHtml(preview) }, "*"); preview = null; }
+    if (m.type === "preview-ready") { // 빈 틀(page-preview.js)이 떴어요 → 고친 내용을 넘겨요
+      if (preview && m.k === key) f.contentWindow.postMessage({ trio: true, type: "preview", html: previewHtml(preview) }, "*");
       return;
     }
     if (!m.id) return;

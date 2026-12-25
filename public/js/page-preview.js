@@ -7,9 +7,9 @@
   const app = location.origin; // sandbox 라 이 문서의 출처는 "null" 이지만 주소는 우리 서버예요
   const take = (e) => {
     if (e.source !== parent || e.origin !== app || !e.data?.trio || e.data.type !== "preview" || typeof e.data.html !== "string") return;
-    removeEventListener("message", take); // 한 번만 받아요
+    removeEventListener("message", take); // 틀 하나에 한 번만 받아요
     document.open(); document.write(e.data.html); document.close();
   };
   addEventListener("message", take);
-  parent.postMessage({ trio: true, type: "preview-ready" }, app); // 우리 앱이 아닌 곳에 끼워졌으면 아무에게도 안 가요
+  parent.postMessage({ trio: true, type: "preview-ready", k: new URLSearchParams(location.search).get("k") }, app); // k = 앱이 이 주소에 넣어 준 열쇠. 우리 앱이 아닌 곳에 끼워졌으면 아무에게도 안 가요
 })();

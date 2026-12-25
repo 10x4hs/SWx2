@@ -89,6 +89,12 @@ export async function cspE2E({ browser, csp, BASE, H, ok, tv, w, h, user, until 
     ok(got && got.text === "고친 것" && got.color === "rgb(9, 8, 7)" && got.mode === "CSS1Compat" && got.me && saved, `${tv} · 저장 없이 미리보기 — 고친 js · css 가 보이고 저장본은 그대로 (${JSON.stringify(got)})`);
     ok(got && ["cookie", "parent", "api", "out"].every((k) => got[k] === "막힘") && got.origin === "null" && /allow-scripts/.test(box) && !/allow-same-origin/.test(box), `${tv} · 미리보기 울타리 — 쿠키 · 앱 화면 · 앱 API · 바깥 주소 모두 막힘 (${box})`);
 
+    // 6-1) 페이지 코드가 스스로 새로 고쳐도 고친 내용이 다시 보여요 · 열쇠(주소의 k) 없이 달라고 하면 안 줘요 (틀이 다른 사이트로 옮겨 간 뒤)
+    const asked = await frame()?.evaluate(() => new Promise((done) => { let n = 0; addEventListener("message", (e) => { if (e.data?.type === "preview") n++; }); for (const k of [undefined, "", "0"]) parent.postMessage({ trio: true, type: "preview-ready", k }, "*"); setTimeout(() => done(n), 400); })).catch(() => null);
+    await frame()?.evaluate(() => { setTimeout(() => location.reload(), 0); }).catch(() => {}); await sleep(300);
+    const again = await until(() => frame()?.evaluate(() => { const t = document.getElementById("t"); return !!t?.textContent.startsWith("{") && JSON.parse(t.textContent).text === "고친 것"; }).catch(() => false), 6000);
+    ok(asked === 0 && again, `${tv} · 미리보기 안에서 새로 고침 — 고친 내용이 다시 보여요 (${!!again}) · 열쇠 없이 부르면 ${asked}번 줘요`);
+
     // 6-2) 틀은 우리 앱이 준 것만, 한 번만 받아요. 바로 열면 아무것도 안 해요
     const tok = (await (await c.request.get(BASE + `/api/pages/${page.id}/file-token`)).json()).token, host = `${BASE}/pf/${page.id}/~${tok}/index.html?preview=1`;
     const head = (await c.request.get(host)).headers()["content-security-policy"] || "";
