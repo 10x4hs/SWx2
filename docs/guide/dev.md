@@ -13,7 +13,7 @@
 ```bash
 npm install
 npm run db:init        # 로컬 D1에 테이블 만들기
-npm run dev            # http://localhost:8787
+npm run dev            # http://localhost:8787  (로컬 · 사설 IP 는 http 그대로, 배포 주소는 첫 화면이 https 로 옮겨 가고 API 는 http 를 거절해요 → security.md)
 npm run seed           # (선택) 예시 데이터 — dev 실행 중에
 npm test               # (선택) API+AI 테스트 — 임시 계정을 만들었다가 지워요 (AI 빼려면 SKIP_AI=1)
 npm run e2e            # (선택) 화면 검사 — 과목 탭 높이 · 여러 파일 페이지 · AI 공부책 · 논문 쉽게 읽기, 컴퓨터 · 폰 크기 (처음 한 번 npx playwright install chromium)

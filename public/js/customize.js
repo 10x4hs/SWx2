@@ -1,7 +1,7 @@
-// Dock 아이콘 우클릭 → Customize: 화면마다 내 CSS · HTML · JS 를 원본 위에 덮어씌워요 (본인 계정만, 원본 파일은 그대로).
+// Dock 아이콘 우클릭 → Customize: 화면마다 내 CSS · HTML 을 원본 위에 덮어씌워요 (본인 계정만, 원본 파일은 그대로).
 //   CSS  — 늘 켜져 있어요 (한 <style> 에 모아요). 화면만 바꾸려면 .host-<view> 로 시작하면 돼요
 //   HTML — 화면(nav:*)은 맨 위에 끼워 넣고, 버튼(ui:*)은 아이콘을 바꿔요
-//   JS   — 화면은 열릴 때마다, 버튼은 그려질 때 한 번. (el, ctx, api) 를 받고, 함수를 돌려주면 화면을 닫을 때 불러요
+//          (HTML 안의 onclick 같은 인라인 스크립트는 script-src 규칙(public/_headers)이 막아서 안 돌아요)
 import { api } from "./api.js";
 import { esc, toast } from "./util.js";
 import { icon, appIcon } from "./icons.js";
@@ -106,7 +106,7 @@ export function openRename(slot) {
   async function save(clear) {
     const label = clear ? "" : $("#cz-rn-name").value.trim(), ic = clear ? "" : pick;
     try {
-      const r = await api.saveCustom(slot, { css: cur.css || "", html: cur.html || "", js: cur.js || "", label, icon: ic });
+      const r = await api.saveCustom(slot, { css: cur.css || "", html: cur.html || "", label, icon: ic });
       if (r.custom) map[slot] = r.custom; else delete map[slot];
       close(); applyDock(); toast(clear ? "원래 이름 · 아이콘으로 돌렸어요." : "저장했어요 · 나만 보여요.");
     } catch (err) { toast(err.message || "Failed to save."); }
@@ -126,9 +126,8 @@ function applyCss(preview) {
   const all = { ...map, ...(preview ? { [preview.slot]: preview } : {}) };
   st.textContent = Object.values(all).map((x) => x.css ? `/* ${x.slot} */\n${x.css}` : "").join("\n");
 }
-const run = (code, el, slot) => { try { return new Function("el", "ctx", "api", code)(el, ctx, api); } catch (err) { toast(`Custom JS error (${nameOf(slot)}): ${err.message}`, "err"); } };
 
-// 버튼들: 원래 아이콘을 기억해 뒀다가 HTML 로 바꾸고, JS 는 그려질 때 한 번
+// 버튼들: 원래 아이콘을 기억해 뒀다가 HTML 로 바꿔요
 export function applyUi(only) {
   for (const [slot, u] of Object.entries(UI)) {
     if (only && only !== slot) continue;
@@ -138,19 +137,15 @@ export function applyUi(only) {
     const kept = u.keep && el.querySelector(u.keep); // 타이머 남은 시간처럼 다른 코드가 쓰는 칸은 살려 둬요
     el.innerHTML = c?.html?.trim() ? c.html : el.dataset.orig;
     if (kept) el.querySelector(u.keep)?.remove(), el.append(kept);
-    if (c?.js?.trim() && el.dataset.ran !== String(c.updated_at)) { el.dataset.ran = String(c.updated_at); run(c.js, el, slot); }
     delete el.dataset.czSig; // 아이콘을 다시 그렸으니 이름 · 아이콘도 다시 입혀요
   }
   applyDock();
 }
 
-// 화면이 열린 뒤 (app.js route) — 돌려준 함수는 화면을 닫을 때 불러요
+// 화면이 열린 뒤 (app.js route)
 export function afterMount(view, host) {
-  const c = map["nav:" + view]; if (!c) return null;
-  if (c.html?.trim()) host.insertAdjacentHTML("afterbegin", `<div class="custom-html">${c.html}</div>`);
-  if (!c.js?.trim()) return null;
-  const r = run(c.js, host, "nav:" + view);
-  return typeof r === "function" ? r : null;
+  const html = map["nav:" + view]?.html;
+  if (html?.trim()) host.insertAdjacentHTML("afterbegin", `<div class="custom-html">${html}</div>`);
 }
 
 async function reset(slot) {
@@ -159,25 +154,24 @@ async function reset(slot) {
 
 function openEditor(slot) {
   if (document.querySelector(".cz-back")) return;
-  const cur = map[slot] || { css: "", html: "", js: "" }, isUi = slot.startsWith("ui:"), src = srcOf(slot);
+  const cur = map[slot] || { css: "", html: "" }, isUi = slot.startsWith("ui:"), src = srcOf(slot);
   const scope = isUi ? UI[slot].sel : `.host-${slot.slice(4)}`;
   const hint = {
     css: `/* Only you see this. Scope to this screen with ${scope} */\n`,
-    html: isUi ? "<!-- Replaces the icon -->" : "<!-- Inserted at the top of the screen -->",
-    js: isUi ? "// el = the button · ctx · api. Runs once." : "// el = the screen · ctx · api. Runs on open. Return a function to clean up.",
+    html: isUi ? "<!-- Replaces the icon. Scripts and onclick do not run -->" : "<!-- Inserted at the top of the screen. Scripts and onclick do not run -->",
   };
   const back = document.createElement("div");
   back.className = "palette-back cz-back";
   back.innerHTML = `
     <div class="cz glass" role="dialog" aria-modal="true" aria-labelledby="cz-title">
       <header class="cz-head"><h2 id="cz-title">코드로 꾸미기 <span>${esc(nameOf(slot))}</span></h2><button class="icon-btn sm" type="button" data-close aria-label="닫기">${icon.x(16)}</button></header>
-      <nav class="cz-tabs" role="tablist">${["css", "html", "js"].map((t, i) => `<button type="button" role="tab" data-t="${t}" aria-selected="${i === 0}">${t.toUpperCase()}${cur[t]?.trim() ? "<i></i>" : ""}</button>`).join("")}${src ? `<button type="button" role="tab" data-t="src" aria-selected="false">Source</button>` : ""}</nav>
-      ${["css", "html", "js"].map((t, i) => `<textarea class="cz-code" data-p="${t}" spellcheck="false" placeholder="${esc(hint[t])}"${i ? " hidden" : ""}>${esc(cur[t] || "")}</textarea>`).join("")}
+      <nav class="cz-tabs" role="tablist">${["css", "html"].map((t, i) => `<button type="button" role="tab" data-t="${t}" aria-selected="${i === 0}">${t.toUpperCase()}${cur[t]?.trim() ? "<i></i>" : ""}</button>`).join("")}${src ? `<button type="button" role="tab" data-t="src" aria-selected="false">Source</button>` : ""}</nav>
+      ${["css", "html"].map((t, i) => `<textarea class="cz-code" data-p="${t}" spellcheck="false" placeholder="${esc(hint[t])}"${i ? " hidden" : ""}>${esc(cur[t] || "")}</textarea>`).join("")}
       ${src ? `<pre class="cz-code cz-src" data-p="src" hidden>Loading ${esc(src)}…</pre>` : ""}
       <footer class="cz-foot"><small>Only on your account · originals stay intact</small><span>${map[slot] ? `<button class="btn ghost" type="button" data-reset>Reset</button>` : ""}<button class="btn ghost" type="button" data-close>Cancel</button><button class="btn accent" type="button" data-save>Save</button></span></footer>
     </div>`;
   document.body.append(back);
-  const ta = (t) => back.querySelector(`[data-p="${t}"]`), val = () => ({ slot, css: ta("css").value, html: ta("html").value, js: ta("js").value, label: cur.label || "", icon: cur.icon || "" });
+  const ta = (t) => back.querySelector(`[data-p="${t}"]`), val = () => ({ slot, css: ta("css").value, html: ta("html").value, label: cur.label || "", icon: cur.icon || "" });
   const close = () => { back.remove(); document.removeEventListener("keydown", onKey, true); applyCss(); };
   const onKey = (e) => {
     if (e.key === "Escape") { e.preventDefault(); close(); }

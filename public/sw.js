@@ -21,7 +21,7 @@ const API_CACHE = `dsm-api-${VERSION}`;
 const KEEP = new Set([STATIC_CACHE, API_CACHE]);
 
 // 앱 껍데기만. 나머지 모듈·글꼴·사진은 쓰는 순간 캐시에 들어가요.
-const SHELL = ["/styles.css", "/css/tokens.css", "/js/app.js", "/css/pwa.css", "/js/pwa.js", "/manifest.webmanifest", "/icons/icon-192.png"];
+const SHELL = ["/styles.css", "/css/tokens.css", "/js/boot-theme.js", "/js/boot-recover.js", "/js/app.js", "/css/pwa.css", "/js/pwa.js", "/manifest.webmanifest", "/icons/icon-192.png"];
 const NAV_TIMEOUT_MS = 3000;
 const SWR_FRESH_MS = 2000; // 받은 지 2초 안 된 API 답은 다시 묻지 않아요 (새 답으로 다시 그린 화면이 또 묻지 않게)
 let gen = 0; // 저장이 지나갈 때마다 +1 → 그 전에 출발한 '뒤에서 새로 받기'는 캐시에 넣지 않아요
@@ -73,6 +73,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 다른 곳(CDN 등)은 손대지 않아요
+  if (/^\/p[fx]\//.test(url.pathname)) return; // 회원 페이지 파일 · 프록시: 서버가 누가 불렀는지(Sec-Fetch-*) 보고 거절해요(src/lib/script-gate.js) → 거치지도 저장하지도 않아요
 
   if (url.pathname.startsWith("/api/")) {
     // 로그인·로그아웃이 지나가면 이전 사람의 API 캐시는 바로 지워요 (pwa.js 의 clear-api 와 이중 안전장치)
@@ -92,7 +93,7 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate") { event.respondWith(navigate(event)); return; }
   // 코드 · 앱 파일: 배포본은 캐시 먼저(배포마다 새 SW 가 새로 받아요), 개발은 서버 먼저
-  if (/\.(js|mjs|css|html|json|webmanifest)$/.test(url.pathname)) { event.respondWith(DEV || /^\/(px|pf)\/|^\/manifest\.webmanifest$/.test(url.pathname) ? staticNetworkFirst(req) : cacheFirst(event)); return; } // /px · /pf 는 서버가 그때그때 만드는 것
+  if (/\.(js|mjs|css|html|json|webmanifest)$/.test(url.pathname)) { event.respondWith(DEV || url.pathname === "/manifest.webmanifest" ? staticNetworkFirst(req) : cacheFirst(event)); return; }
   event.respondWith(staleWhileRevalidate(event)); // 글꼴 · 사진 · 아이콘은 캐시 먼저
 });
 
@@ -179,7 +180,7 @@ async function navigate(event) {
     const path = new URL(event.request.url).pathname;
     if (path === "/" || path === "/index.html") {
       const hit = await (await caches.open(STATIC_CACHE)).match("/");
-      if (hit) return hit;
+      if (hit && hit.headers.has("content-security-policy")) return hit; // 보안 머리말 없이 담긴 것(예전 방식)은 안 써요 → 아래에서 서버에 새로 받아 바꿔 담아요
     }
   }
   // 앱은 해시 주소(#/…)라 앱 화면은 항상 "/" 예요. 그 밖의 HTML(논문 쉽게 읽기 · 노트 속 현황판 iframe · OAuth 화면)은
@@ -245,10 +246,14 @@ async function staticNetworkFirst(req) {
 
 // ---------- helpers ----------
 // 리다이렉트 표시가 붙은 응답을 navigate 에 돌려주면 크롬이 막아서, 본문을 새 Response 로 옮겨 담아요.
+// 머리말은 그대로 옮겨요: CSP · X-Frame-Options … 가 빠지면, 캐시로 여는 두 번째 방문부터 규칙 없이 떠요.
+// 몸통을 풀어 담아서 안 맞게 되는 것(압축 · 길이)과, 캐시 찾기를 어긋나게 하는 vary 만 빼요
+const DROP_HEADERS = ["content-encoding", "content-length", "transfer-encoding", "vary"];
 async function putDocument(cache, res) {
   if (!res.ok) throw new Error("shell " + res.status);
-  const body = await res.blob();
-  const init = { status: 200, headers: { "content-type": res.headers.get("content-type") || "text/html; charset=utf-8" } };
+  const headers = new Headers(res.headers); for (const k of DROP_HEADERS) headers.delete(k);
+  if (!headers.has("content-type")) headers.set("content-type", "text/html; charset=utf-8");
+  const body = await res.blob(), init = { status: 200, headers };
   await cache.put("/", new Response(body, init));
   await cache.put("/index.html", new Response(body, init));
 }

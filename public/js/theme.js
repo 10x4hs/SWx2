@@ -12,7 +12,7 @@
 //   data-still="1"            움직이는 배경화면을 멈춰요 (절전 · 데이터 절약 — 움직임 줄이기는 CSS 가 따로)
 // 저장: 이 기기(localStorage "trio-ui" = 마지막에 쓴 값, 로그인 전 첫 화면용 · "trio-ui:<id>" = 사람별 사본)
 //      + 계정(/api/apps/ui/state, user_app_state) — 다른 기기에서도 같아요. 409 면 서버 값을 그대로 받아요.
-// index.html <head> 의 짧은 스크립트가 같은 규칙으로 첫 화면이 그려지기 전에 맞춰요 (깜빡임 없이) — 이름을 바꾸면 거기도 같이.
+// js/boot-theme.js 가 같은 규칙으로 첫 화면이 그려지기 전에 맞춰요 (깜빡임 없이) — 이름을 바꾸면 거기도 같이.
 import { api } from "./api.js";
 
 // 배경화면: 단색 결(옛 10개) + 사진 같은 장면(메시 그라디언트) + 천천히 움직이는 것(move)
@@ -64,7 +64,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 let prefs = norm(read(KEY) || (() => { try { return { theme: localStorage.getItem("trio-theme") || undefined }; } catch { return {}; } })());
 let uid = null, at = 0, dirty = false, saveT = 0, inflight = null, again = false, lastPull = 0;
 
-// 웹 글꼴: 고른 글꼴만 받아요 (index.html 머리 스크립트도 같은 주소로 먼저 걸어 둬요 — id 가 같아서 두 번 안 받아요)
+// 웹 글꼴: 고른 글꼴만 받아요 (boot-theme.js 도 같은 주소로 먼저 걸어 둬요 — id 가 같아서 두 번 안 받아요)
 export const fontHref = (k, text) => { const f = FONTS.find(([v]) => v === k)?.[2]; return f ? `https://fonts.googleapis.com/css2?family=${f}&display=swap${text ? "&text=" + encodeURIComponent(text) : ""}` : ""; };
 export function loadFont(k, text) {
   const href = fontHref(k, text), id = "thm-font-" + k + (text ? "-pv" : "");

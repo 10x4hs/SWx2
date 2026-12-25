@@ -12,6 +12,22 @@
 - 대화방: dm 방(`dm:<uidA>:<uidB>`)은 아이디가 든 둘만 읽고 쓸 수 있어요(서버가 403). AI 는 부른 그 방의 메시지 40개와 창고 목록만 프롬프트에 넣어요 — dm 에서 부르면 셋째 사람 메시지는 안 봐요. 개인 노트·일기·계획은 코드상 조회 자체를 안 해요 (`src/room.js` `buildPrompt`)
 
 
+## https · 브라우저 보안 헤더
+
+- **https 만** (`src/lib/https.js`): http 로 연 첫 화면(`/` · `/index.html`)은 같은 주소의 https 로 영구 이동(301)해요. http 로 온 API · MCP · OAuth · `/pf` · `/px` · 웹소켓은 옮기지 않고 로그인 · DB 를 보기 전에 `403 { error, code: "https_required" }` 로 거절해요 (옮기면 토큰이 이미 평문으로 나간 뒤라서 틀린 설정이 안 보여요). `localhost` · `127.0.0.1` · `[::1]` · 사설 IP 는 http 그대로예요
+  - 그래서 첫 화면만 Worker 를 먼저 지나요 (`wrangler.jsonc` 의 `run_worker_first`). 나머지 정적 파일은 http 로 불러도 그대로 나가고, 아래 HSTS 를 한 번 받은 브라우저는 처음부터 https 로 와요
+- **HSTS** `max-age=31536000` (1년): 정적 파일은 `public/_headers`, Worker 응답은 `src/lib/https.js`. `includeSubDomains` · `preload` 는 안 써요. 되돌리려면 `max-age=0` 을 내보내야 하고, 이미 받은 브라우저는 다시 들어올 때 풀려요
+- **CSP** (`public/_headers`): `frame-ancestors 'self'; object-src 'none'; base-uri 'self'` 에 더해 **script-src 로 허락하지 않은 스크립트를 막아요**. 막힌 것은 그 브라우저 콘솔에만 남아요 (모으는 서버는 없어요)
+  - 서비스 워커(`public/sw.js`)는 첫 화면을 캐시에 담을 때 이 머리말들을 같이 담아요. 배포본은 두 번째 방문부터 캐시로 열려서, 빠지면 규칙 없이 떠요
+  - 허용: 우리 주소(`'self'`)와 YouTube IFrame API 가 부르는 두 길(`/iframe_api` · `/s/player/`)뿐. 인라인 `<script>` · `onclick=` 같은 속성 · `eval` · `new Function` · 다른 CDN 스크립트를 새로 넣지 마세요. 라이브러리는 `public/vendor/` 에 라이선스와 같이 둬요
+  - 첫 화면 전에 돌아야 하는 코드는 `public/js/boot-theme.js`(밝기) · `boot-recover.js`(멈춤 복구). 모듈이 깨져도 돌아야 해서 `import` 없는 보통 스크립트예요
+  - 검사: `scripts/csp.test.mjs`(코드에 새로 들어왔는지) · e2e `csp` 구역(끼워 넣은 스크립트는 안 돌고 우리 화면은 움직이는지) · e2e 의 모든 구역에서 위반을 모아 하나라도 있으면 실패(`scripts/lib/csp-watch.mjs`)
+- **회원 파일은 앱 화면의 스크립트가 못 돼요** (`src/lib/script-gate.js`): `/pf/`(페이지 파일) · `/px/`(프록시)도 우리 주소라 `'self'` 를 통과해요. 그래서 브라우저가 붙이는 `Sec-Fetch-*` 를 보고, 앱 화면이 부른 요청은 서버가 403 으로 거절해요. sandbox 페이지 자신의 `app.js` 는 출처가 달라서 그대로 돼요. 서비스 워커는 두 길을 건드리지 않아요
+  - 남는 틈: `Sec-Fetch-*` 를 안 보내는 옛 브라우저와, 사설 IP 를 http 로 연 개발 화면에서는 못 막아요
+- **저장 없이 미리보기**: `/pf/<id>/…/index.html?preview=1` 이 빈 틀(`public/js/page-preview.js`)을 주고, 앱이 **미리보기를 누른 순간의** 내용을 그 문서가 준 `MessagePort` 로 넘겨요 (페이지가 스스로 새로 고치면 같은 내용을 다시 넘기고, 그 뒤에 고친 것은 다시 누르기 전까지 안 가요. 주소에 넣어 둔 열쇠 `k` 를 모르는 문서에는 안 넘겨요). 틀은 주인에게만, 응답 머리말에도 `sandbox`(allow-same-origin 없음)와 `frame-ancestors` 가 있고, 부모 창이 우리 앱일 때만 달라고 해요
+- **코드로 꾸미기의 JS 는 없앴어요**: CSS · HTML · 이름 · 아이콘만 돼요. 예전에 저장한 JS 는 `view_custom.js` 에 그대로 남아 있지만 브라우저로 보내지도 실행하지도 않아요. HTML 에 넣은 `<script>` · `onclick=` 같은 코드도 script-src 가 막아서 안 돌아요
+
+
 ## 크레딧
 
 사진 출처와 라이선스는 `public/assets/login/credits.json` 에 있어요. 로그인 화면과 앱 배경(흐리게)은 같은 황금빛 구름 사진을 써요.

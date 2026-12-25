@@ -12,7 +12,8 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/pf/*", "/px/*", "/mcp", "/oauth/*", "/.well-known/*"]
+    // 첫 화면("/" · "/index.html")은 http 를 https 로 넘기려고 Worker 를 거쳐요 (src/lib/https.js). 다른 파일은 넣지 마세요 — 거치는 만큼 무료 플랜 요청 수를 써요
+    "run_worker_first": ["/", "/index.html", "/api/*", "/pf/*", "/px/*", "/mcp", "/oauth/*", "/.well-known/*"]
   },
   // 무료 플랜 최대 5개. 무엇이 언제 도는지는 src/cron.js 맨 위 (00:05 자동 저장 · 일 22:00 회고 · 08:00 뉴스 · 매시 10분 알림+뉴스 · 23:10 신문 마감)
   "triggers": { "crons": ["5 15 * * *", "0 13 * * SUN", "0 23 * * *", "10 * * * *", "10 14 * * *"] },

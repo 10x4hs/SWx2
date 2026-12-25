@@ -14,7 +14,7 @@ import { openProfile } from "./profile-edit.js";
 import { statusPicker, statusText, nextStatus } from "./status.js";
 import { wireDockDrag } from "./dock-drag.js";
 import { setHiddenMe } from "./hidden-pages.js";
-import { initCustomize, loadCustom, applyUi, afterMount } from "./customize.js"; // Dock 우클릭 → 내 CSS · HTML · JS
+import { initCustomize, loadCustom, applyUi, afterMount } from "./customize.js"; // Dock 우클릭 → 내 CSS · HTML
 import { initDockHide } from "./dock-hide.js"; // Dock 자동 숨김 (⌥⌘D)
 import { mountAuth } from "./views/auth.js";
 import { scrambleIn } from "./fx.js";
@@ -26,11 +26,11 @@ import { hasHistory } from "./undo.js"; // ⌘Z · ⌘⇧Z (계획 · 일기 · 
 import { openPalette, initPalette } from "./palette.js";
 import { timer, renderTimer, initTimer } from "./focus-timer.js";
 import { syncPrefs, prefsSignedOut } from "./prefs.js"; // 설정 한 곳 — 공부 분량 · 읽기 속도 · 웹 먼저 찾기 (계정)
-import { syncUi, signedOut as uiSignedOut } from "./theme.js"; // 화면 꾸미기 — 테마 · 배경 · 강조 색 (첫 화면 전에 index.html 이 먼저 맞춰요)
+import { syncUi, signedOut as uiSignedOut } from "./theme.js"; // 화면 꾸미기 — 테마 · 배경 · 강조 색 (첫 화면 전에 boot-theme.js 가 먼저 맞춰요)
 import { openThemePanel } from "./theme-panel.js";
 import { initAutoFocus } from "./auto-focus.js";
 import "./shortcuts.js"; // ? = 단축키 목록 (프로필 메뉴에도)
-window.__swx2Boot = 1; // 모듈이 다 이어졌어요 — index.html 의 '멈춤 복구'가 이걸 봐요
+window.__swx2Boot = 1; // 모듈이 다 이어졌어요 — boot-recover.js 의 '멈춤 복구'가 이걸 봐요
 
 const app = $("#app");
 const ctx = {
@@ -488,8 +488,7 @@ function route(redraw = false) {
   main.scrollTop = 0;
   lastView = key;
   cleanup = mod.mount(host, ctx, r) || null;
-  const undo = afterMount(lastView, host), base = cleanup;
-  if (undo) cleanup = () => { try { undo(); } catch {} base?.(); };
+  afterMount(lastView, host);
   if (!redraw) requestAnimationFrame(() => scrambleIn(host));
 }
 function loadThenRoute(key, redraw) {

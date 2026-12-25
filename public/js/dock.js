@@ -61,7 +61,11 @@ export async function refreshUnread() {
 let dockPages = [];
 export const getDockPages = () => dockPages; // 팔레트가 페이지 목록을 읽어요
 // Dock 아이콘: 이모지 하나 또는 사이트 파비콘 주소
-export const pageIcon = (ic) => /^https?:\/\//.test(ic || "") ? `<img class="page-fav" src="${esc(ic)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'page-emoji',textContent:'🔗'}))">` : `<span class="page-emoji">${esc(ic || "✨")}</span>`;
+export const pageIcon = (ic) => /^https?:\/\//.test(ic || "") ? `<img class="page-fav" src="${esc(ic)}" alt="" loading="lazy">` : `<span class="page-emoji">${esc(ic || "✨")}</span>`;
+// 파비콘을 못 받으면 🔗 로 — error 는 위로 안 올라와서 잡는 단계(capture)에서 한 곳이 다 들어요 (onerror= 는 script-src 가 막아요)
+document.addEventListener("error", (e) => {
+  if (e.target instanceof HTMLImageElement && e.target.matches(".ic-page > .page-fav")) e.target.replaceWith(Object.assign(document.createElement("span"), { className: "page-emoji", textContent: "🔗" }));
+}, true);
 export async function loadDockPages() {
   try { dockPages = (await api.pages()).pages || []; } catch { dockPages = []; }
   drawDockPages();

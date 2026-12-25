@@ -1,4 +1,4 @@
-// 수식 (KaTeX) — 노트에 수식이 있을 때만 CDN 에서 한 번 불러와요. 블록 수식 .nb-eq[data-expr] · 글 속 $...$ → .nb-math[data-tex]
+// 수식 (KaTeX) — 노트에 수식이 있을 때만 한 번 불러와요. 스크립트는 우리 서버(public/vendor/katex, script-src 'self'), CSS · 글꼴은 같은 버전으로 CDN 에서. 블록 수식 .nb-eq[data-expr] · 글 속 $...$ → .nb-math[data-tex]
 import { esc } from "../util.js";
 const CDN = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/";
 let loading = null;
@@ -6,7 +6,7 @@ export function loadKatex() {
   if (window.katex) return Promise.resolve(window.katex);
   return (loading ||= new Promise((ok, no) => {
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = CDN + "katex.min.css"; document.head.appendChild(l);
-    const s = document.createElement("script"); s.src = CDN + "katex.min.js"; s.crossOrigin = "anonymous";
+    const s = document.createElement("script"); s.src = "/vendor/katex/katex.min.js";
     s.onload = () => ok(window.katex); s.onerror = () => { loading = null; no(new Error("KaTeX 를 못 불러왔어요")); };
     document.head.appendChild(s);
   }));

@@ -28,6 +28,8 @@
 //   ㉘ 읽기 쉬움 — 주요 화면 글자 11px 이상 · 긴 글 12.5px 이상 · 작은 글 대비 4.5 · 홈 Tab 마다 초점 테 · 화면 바꿀 때 blur 없음 · 꾸밈 무한 반복 없음 (2026-11-16, e2e-read.mjs)
 //   ㉖ 할 일 보드 — 체크리스트 [보드 | 목록] · 새 할 일 · 끌어서 진행 중 → 완료(done 1) · ⌘Z/⌘⇧Z · 키보드 ← · 작은 할 일 2/3 · 필터 · 칸 더하기/지우기 · 홈 CheckList 숫자 · 폰 칸 하나씩 (2026-10-24, e2e-board.mjs)
 //   ㉙ 가벼운 첫 화면 — #/ 에서 관리자 · SVM · Psychology · MBA 모듈/CSS 안 받기 · CDN 이 멈춰도 홈 · Dock 마다 처음 열어도 그려짐 · SW 저장이 상관없는 API 캐시를 안 지움 (2026-11-16, e2e-lazy.mjs)
+//   ㉚ script-src 규칙 — 막는 채로 홈 · 밝기 · 멈춤 복구 · 논문 옛 주소 · 수식 · 미리보기 · Dock 파비콘이 움직임 · 회원 파일은 앱 스크립트가 못 됨 (2026-12-26, e2e-csp.mjs). 다른 모든 구역의 위반도 모아 맨 끝에 봐요 (lib/csp-watch.mjs)
+//      코드로 꾸미기 — JS 칸 없음 · 예전 JS 는 안 돌고 DB 에만 · CSS · HTML · 이름 · 아이콘 (2026-12-26, e2e-customize.mjs)
 //   ㉑ 계획 되돌리기 — 옮기기 · 길이 · 이름 · 지우기 · 추가 · ⌘Z/⌘⇧Z/Ctrl+Z/Ctrl+Y, 서버 값으로 확인 (2026-10-22)
 //   ㉒ 일기 블록 편집기 되돌리기 — 글 · Enter · "- " 목록을 한 단계씩, 커서 자리 · 저장된 값까지 (2026-10-22)
 //   ⑲ CIM 투자자산운용사 (미니멀) — Dock 'CIM' · 처음 안내 한 번 · 오늘(시험일 · 4단계 · 버튼 하나) · 오늘 공부(읽기 → 문제 · 새로 고침 이어서) · AI 패널(문맥 · 크기) · 공부(목록 · 한 장씩 · 목차 · 그림) · 시험(네 줄 · 저장 · 모의고사 · 숫자) · 옛 주소 · Dock 기억 (2026-10-22)
@@ -52,6 +54,9 @@ import { phoneGlassE2E } from "./e2e-phone-glass.mjs";
 import { phoneTouchE2E } from "./e2e-phone-touch.mjs";
 import { reportE2E } from "./e2e-report.mjs";
 import { portraitE2E } from "./e2e-portrait.mjs";
+import { cspE2E } from "./e2e-csp.mjs";
+import { customizeE2E } from "./e2e-customize.mjs";
+import { watchCsp } from "./lib/csp-watch.mjs";
 import { section, count, aiMock, writeSummary } from "./lib/sections.mjs";
 
 const BASE = process.env.BASE || "http://127.0.0.1:8787";
@@ -87,6 +92,7 @@ const MULTI = {
 };
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const csp = watchCsp(browser, BASE); // 모든 구역에서 난 CSP 위반 → 맨 끝에서 하나라도 있으면 실패
 try {
   for (const [w, h, tv] of [[1300, 900, "컴퓨터", "desktop"], [390, 844, "폰", "phone"]].filter((v) => VIEWPORTS.includes(v[3]))) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
@@ -1242,6 +1248,9 @@ try {
     ok(inner?.text === "JS OK" && inner.color === "rgb(255, 0, 128)", `${tv} · 여러 파일 페이지 — app.js 실행 · style.css 적용 (${inner ? inner.text + " · " + inner.color : "iframe 없음"})`);
 
     });
+    // ---------- ㉚ script-src 규칙 (막는 모드로) · 코드로 꾸미기 — scripts/e2e-csp.mjs · e2e-customize.mjs ----------
+    await sec("csp", () => cspE2E({ browser, csp, BASE, H, ok, tv, w, h, user, until }));
+    if (w > 860) await sec("customize", () => customizeE2E({ ctx, p, go, BASE, H, ok, tv, until }));
     // ---------- ③ AI 공부책 ----------
     await sec("books", async () => {
     errs = [];
@@ -2455,6 +2464,7 @@ try {
   await section("lazy-load", () => lazyE2E({ browser, BASE, H, ok, VIEWPORTS, TEAM, tag }));
   // ---------- CIM 실전 CBT 15회 (#/cim/exam/cbt) — scripts/e2e-cimcbt.mjs (세트 파일 · 풀기 · 이어서 · 제출 · 6일 플랜) ----------
   await section("cimcbt", () => cimCbtE2E({ browser, BASE, H, ok, VIEWPORTS, TEAM, tag }));
+  ok(!csp.seen.length, `CSP 위반 ${csp.seen.length}건 (막는 규칙 · 돌린 구역 전부)${csp.seen.length ? "\n  " + [...new Set(csp.seen.map(csp.show))].slice(0, 20).join("\n  ") : ""}`);
 } finally {
   await browser.close();
   try { cleanup(); } catch {}

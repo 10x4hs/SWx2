@@ -867,11 +867,31 @@ r = await call("a", "POST", "/logs", { day: "2026-09-28", at: "10:00", text: "�
 r = await call("a", "GET", "/logs/focus?from=2026-09-28&to=2026-09-28"); ok(r.data.days.some((d) => d.mins === 25), "focus minutes");
 
 // ---- Dock customize (per account) ----
-r = await call("a", "PUT", "/custom/" + encodeURIComponent("nav:brain"), { css: ".host-brain{opacity:.9}", js: "" }); ok(r.data.custom?.slot === "nav:brain", "custom saved");
-r = await call("a", "GET", "/custom"); ok(r.data.custom.some((x) => x.slot === "nav:brain" && x.css.includes("opacity")), "custom read");
-r = await call("b", "GET", "/custom"); ok(!r.data.custom.some((x) => x.slot === "nav:brain"), "custom private to owner");
-r = await call("a", "PUT", "/custom/" + encodeURIComponent("evil slot"), { css: "x" }); ok(r.status === 400, "bad custom slot rejected");
-r = await call("a", "DELETE", "/custom/" + encodeURIComponent("nav:brain")); r = await call("a", "GET", "/custom"); ok(!r.data.custom.length, "custom reset");
+await section("custom", async () => {
+  const at = (slot) => "/custom/" + encodeURIComponent(slot), uid = (await call("a", "GET", "/me")).data.user.id;
+  const row = (slot) => d1(`SELECT css, html, js, label, icon FROM view_custom WHERE user_id = '${uid}' AND slot = '${slot}'`)[0];
+  const mine = async (slot) => (await call("a", "GET", "/custom")).data.custom.find((x) => x.slot === slot);
+  r = await call("a", "PUT", at("nav:brain"), { css: ".host-brain{opacity:.9}", html: "<b>hi</b>" }); ok(r.data.custom?.slot === "nav:brain", "custom saved");
+  let c = await mine("nav:brain"); ok(c.css.includes("opacity") && c.html === "<b>hi</b>", "custom read");
+  r = await call("b", "GET", "/custom"); ok(!r.data.custom.some((x) => x.slot === "nav:brain"), "custom private to owner");
+  r = await call("a", "PUT", at("evil slot"), { css: "x" }); ok(r.status === 400, "bad custom slot rejected");
+  r = await call("a", "PUT", at("nav:brain"), { css: "", html: "", label: " 머리 ", icon: "emoji:🔥" }); c = await mine("nav:brain"); ok(c.label === "머리" && c.icon === "emoji:🔥" && !c.css, "custom: name + icon only");
+  await call("a", "DELETE", at("nav:brain")); ok(!(await call("a", "GET", "/custom")).data.custom.length && !row("nav:brain"), "custom reset removes the row when there is no stored js");
+  // 새 js 는 받지 않아요 (옛 탭이 같이 보내도 나머지는 저장돼요)
+  r = await call("a", "PUT", at("ui:me"), { css: "a{}", js: "alert(1)" }); ok(r.status === 200 && !("js" in r.data.custom) && row("ui:me").js === "", "custom: new js is not stored");
+  r = await call("a", "PUT", at("ui:add"), { js: "alert(1)" }); ok(r.data.custom === null && !row("ui:add"), "custom: js alone saves nothing");
+  // 예전에 저장된 js 는 저장 · 이름 바꾸기 · 비우기 · 되돌리기 뒤에도 그대로, 화면에는 안 보내요
+  const OLD = "el.title = '옛 코드'; // it''s mine", keep = (msg, want) => { const x = row("nav:home"); ok(x?.js === OLD.replaceAll("''", "'") && Object.entries(want).every(([k, v]) => x[k] === v), `custom: stored js kept after ${msg}`); };
+  d1(`INSERT INTO view_custom (user_id, slot, css, html, js, updated_at) VALUES ('${uid}', 'nav:home', 'p{}', '', '${OLD.replaceAll("'옛 코드'", "''옛 코드''")}', 1)`);
+  c = await mine("nav:home"); ok(c.css === "p{}" && !("js" in c), "custom: stored js is not sent to the browser");
+  r = await call("a", "PUT", at("nav:home"), { css: "q{}", html: "<i>x</i>", label: "", icon: "" }); ok(!("js" in r.data.custom), "custom: save answer has no js"); keep("a save", { css: "q{}", html: "<i>x</i>" });
+  await call("a", "PUT", at("nav:home"), { css: "q{}", html: "<i>x</i>", js: "", label: "집", icon: "app:home" }); keep("a rename (old tab sends js: '')", { label: "집", icon: "app:home" });
+  r = await call("a", "PUT", at("nav:home"), { css: " ", html: "" }); ok(r.data.custom === null, "custom: empty save clears"); keep("an empty save", { css: "", html: "", label: null, icon: null });
+  ok(!(await mine("nav:home")), "custom: a row with only stored js is not listed");
+  await call("a", "PUT", at("nav:home"), { css: "z{}" }); keep("saving again", { css: "z{}" });
+  await call("a", "DELETE", at("nav:home")); keep("a reset", { css: "" });
+  d1(`DELETE FROM view_custom WHERE user_id = '${uid}'`);
+});
 r = await call("a", "GET", "/files/notion-missing.png"); ok(r.status === 404, "missing file 404");
 r = await call("x", "GET", "/files/notion-missing.png"); ok(r.status === 401, "files need login");
 // ---- note attachments (raw PUT body, owner-only read, risky types as attachment) ----
@@ -1701,6 +1721,31 @@ await section("oauth", async () => {
 });
 
 // ---------- 보안 (서버): /pf CSP · MCP 기능 잠금 · OAuth 기능 잠금 · 로그인 잠금은 (아이디, IP) 마다 ----------
+// http → https · HSTS · 첫 화면을 Worker 로 거쳐도 _headers 가 그대로 (src/lib/https.js). 배포 주소인 척은 Host 헤더로 (fetch 는 Host 를 못 바꿔서 node:http)
+await section("https", async () => {
+  const { request } = await import("node:http"), { readFileSync } = await import("node:fs");
+  const send = (path, headers = {}, method = "GET") => new Promise((done, no) => {
+    const q = request(BASE + path, { method, headers: { connection: "close", ...headers } }, (res) => { let t = ""; res.on("data", (d) => (t += d)); res.on("end", () => done({ status: res.statusCode, h: res.headers, raw: res.rawHeaders.filter((_, i) => i % 2 === 0).map((x) => x.toLowerCase()), body: t })); });
+    q.on("error", no); q.end();
+  });
+  const far = { host: "swx2.example.workers.dev" };
+  // wrangler dev 는 Location 안의 우리 주소를 자기 주소(http)로 되돌려 써요 (ProxyWorker rewriteUrlRelatedHeaders) → https 인지는 scripts/https.test.mjs 가, 여기서는 길 · 쿼리만
+  for (const m of ["GET", "HEAD"]) for (const p of ["/?a=1&b=%20x", "/index.html?c=2"]) { const x = await send(p, far, m); ok(x.status === 301 && new URL(x.h.location).pathname + new URL(x.h.location).search === p, `https: ${m} http ${p} → 301 same path (${x.h.location})`); }
+  for (const [m, p, extra] of [["GET", "/api/me"], ["POST", "/api/auth/login"], ["GET", "/api/v1/plans/today"], ["POST", "/mcp"], ["GET", "/oauth/authorize"], ["GET", "/.well-known/oauth-authorization-server"], ["GET", "/pf/a/index.html"], ["GET", "/px/a/b"], ["GET", "/api/room/ws", { connection: "Upgrade", upgrade: "websocket", "sec-websocket-version": "13", "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==" }]]) {
+    const x = await send(p, { ...far, ...extra }, m); let j = null; try { j = JSON.parse(x.body); } catch {}
+    ok(x.status === 403 && j?.code === "https_required" && !x.h.location, `https: ${m} http ${p} refused (${x.status})`);
+  }
+  for (const host of ["localhost:8787", "192.168.0.12:8787"]) { const a = await send("/", { host }), b = await send("/api/me", { host }); ok(a.status === 200 && a.body.includes('id="app"') && b.status === 401 && !b.h["strict-transport-security"], `https: http://${host} still open (${a.status} · ${b.status})`); }
+  // public/_headers 의 /* 묶음이 어느 화면이든 꼭 한 번씩
+  const block = readFileSync(new URL("../public/_headers", import.meta.url), "utf8").split(/^\/\*$/m)[1].split("\n").map((l) => /^\s+([\w-]+):\s*(.+)$/.exec(l)).filter(Boolean).map((m) => [m[1].toLowerCase(), m[2].trim()]);
+  const tag0 = (await send("/")).h.etag;
+  for (const [p, h, want] of [["/", {}, 200], ["/", { "if-none-match": tag0 }, 304], ["/index.html", {}, 307], ["/papers/easy", {}, 200], ["/js/app.js", {}, 200], ["/no-such-screen", {}, 200]]) {
+    const x = await send(p, h), bad = block.filter(([k, v]) => x.h[k] !== v || x.raw.filter((y) => y === k).length !== 1).map(([k]) => k);
+    ok(x.status === want && block.length >= 6 && !bad.length && !x.h["content-security-policy-report-only"], `https: ${p} ${want} has each _headers value once${bad.length ? " — " + bad.join(", ") : ""}`);
+  }
+  const first = await send("/"), other = await send("/no-such-screen");
+  ok(first.h.etag === other.h.etag && first.h["cache-control"] === other.h["cache-control"] && first.body === other.body && !!first.h.etag, `https: the first screen through the Worker keeps ETag and cache headers (${first.h["cache-control"]})`);
+});
 await section("security", async () => {
   const mu = "t_sm" + tag, nu = "t_sn" + tag, ku = "t_sk" + tag;
   try {

@@ -17,6 +17,7 @@ const MAX_STATE = 200_000; // 사람별 저장소(JSON) 글자 수
 const PATH_RE = /^(?!\.)(?!.*\.\.)[\w\-. /]{1,120}$/;  // 상대 경로만 · .. 금지
 const TYPES = { html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", json: "application/json; charset=utf-8", svg: "image/svg+xml", txt: "text/plain; charset=utf-8", md: "text/markdown; charset=utf-8", csv: "text/csv; charset=utf-8", xml: "application/xml; charset=utf-8", webmanifest: "application/manifest+json" };
 const BRIDGE_TAG = `<script src="/js/page-bridge.js"></script>`;
+const PREVIEW_HOST = `<!doctype html><meta charset="utf-8"><script src="/js/page-preview.js"></script>`; // '저장 없이 미리보기'의 빈 틀 (index.html?preview=1)
 
 // 페이지 코드가 쓸 수 있는 브리지 설명 — AI 프롬프트와 MCP page_guide 가 같이 써요
 export const BRIDGE_GUIDE = `## 페이지 규칙
@@ -298,15 +299,17 @@ export async function servePageFile(req, env, url, getUser) {
   // 페이지 권한 + 파일을 쿼리 하나로 (f.page_id 가 NULL 이면 파일이 없는 것)
   const p = await env.DB.prepare("SELECT p.user_id, p.shared, f.page_id AS has, f.content FROM user_pages p LEFT JOIN user_page_files f ON f.page_id = p.id AND f.path = ? WHERE p.id = ?").bind(path, id).first();
   if (!p || (p.user_id !== viewer && !(p.shared && (await isPeer(env, viewer, p.user_id))))) return new Response("not found", { status: 404 });
-  const f = p.has == null ? null : p;
+  // 저장 없이 미리보기: 파일 대신 빈 틀을 줘요 (주인만). 고친 내용은 서버에 안 오고 앱 화면이 틀에 바로 넘겨요 — 머리말(sandbox · CSP)은 저장한 페이지와 같고, 틀은 우리 앱에만 끼울 수 있어요
+  const preview = path === "index.html" && url.searchParams.get("preview") === "1" && p.user_id === viewer;
+  const f = preview ? { content: PREVIEW_HOST } : p.has == null ? null : p;
   if (!f) return new Response(`파일이 없어요: ${path}`, { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
   const html = isHtml(path);
-  return new Response(html ? withBridge(f.content) : f.content, { headers: {
+  return new Response(html && !preview ? withBridge(f.content) : f.content, { headers: {
     "content-type": typeOf(path), "cache-control": "no-store", "x-content-type-options": "nosniff",
     // html 이 아닌 파일(svg · xml …)도 주소를 바로 열면 문서가 돼요 → 언제나 sandbox (스크립트 없이). 페이지가 불러 쓰는 css · js 에는 영향 없어요
     // connect-src: 페이지 코드의 fetch · XHR · WebSocket · sendBeacon 은 우리 서버(이 페이지 파일)로만 — 브리지로 받은 앱 데이터를 바깥 주소로 못 보내게.
     //   ('self' 대신 주소를 그대로 써요: sandbox 문서는 출처가 없어서 'self' 가 브라우저마다 다르게 풀려요.) form-action 도 같은 이유로 우리 서버만.
-    "content-security-policy": html ? `sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock; connect-src ${url.origin} blob: data:; form-action ${url.origin}` : "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+    "content-security-policy": html ? `sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock; connect-src ${url.origin} blob: data:; form-action ${url.origin}${preview ? `; frame-ancestors ${url.origin}` : ""}` : "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'",
     "referrer-policy": "no-referrer",
   } });
 }
