@@ -1741,7 +1741,7 @@ await section("https", async () => {
   const tag0 = (await send("/")).h.etag;
   for (const [p, h, want] of [["/", {}, 200], ["/", { "if-none-match": tag0 }, 304], ["/index.html", {}, 307], ["/papers/easy", {}, 200], ["/js/app.js", {}, 200], ["/no-such-screen", {}, 200]]) {
     const x = await send(p, h), bad = block.filter(([k, v]) => x.h[k] !== v || x.raw.filter((y) => y === k).length !== 1).map(([k]) => k);
-    ok(x.status === want && block.length >= 6 && !bad.length, `https: ${p} ${want} has each _headers value once${bad.length ? " — " + bad.join(", ") : ""}`);
+    ok(x.status === want && block.length >= 6 && !bad.length && !x.h["content-security-policy-report-only"], `https: ${p} ${want} has each _headers value once${bad.length ? " — " + bad.join(", ") : ""}`);
   }
   const first = await send("/"), other = await send("/no-such-screen");
   ok(first.h.etag === other.h.etag && first.h["cache-control"] === other.h["cache-control"] && first.body === other.body && !!first.h.etag, `https: the first screen through the Worker keeps ETag and cache headers (${first.h["cache-control"]})`);

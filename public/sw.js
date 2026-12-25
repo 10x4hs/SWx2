@@ -246,7 +246,7 @@ async function staticNetworkFirst(req) {
 
 // ---------- helpers ----------
 // 리다이렉트 표시가 붙은 응답을 navigate 에 돌려주면 크롬이 막아서, 본문을 새 Response 로 옮겨 담아요.
-// 머리말은 그대로 옮겨요: CSP(막는 것 · 시험) · X-Frame-Options … 가 빠지면, 캐시로 여는 두 번째 방문부터 규칙 없이 떠요.
+// 머리말은 그대로 옮겨요: CSP · X-Frame-Options … 가 빠지면, 캐시로 여는 두 번째 방문부터 규칙 없이 떠요.
 // 몸통을 풀어 담아서 안 맞게 되는 것(압축 · 길이)과, 캐시 찾기를 어긋나게 하는 vary 만 빼요
 const DROP_HEADERS = ["content-encoding", "content-length", "transfer-encoding", "vary"];
 async function putDocument(cache, res) {

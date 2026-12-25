@@ -1,8 +1,8 @@
 // script-src 규칙 (public/_headers) — e2e.mjs 가 부르는 구역 "csp" (컴퓨터 · 폰) · 2026-12-26
-//   규칙은 아직 시험 모드라 어겨도 안 막혀요 → 여기서는 첫 화면의 규칙을 '막는 모드'로 바꿔 끼운 창에서 돌려 봐요 (정말 막아도 움직이는지)
+//   서버가 준 막는 규칙 그대로 돌려 봐요: 끼워 넣은 스크립트는 안 돌고, 우리 화면은 다 움직이는지
 //   1) 감시가 진짜로 잡는지 (일부러 어기기)  2) 밝기는 모듈 없이도 첫 화면 전에  3) 모듈이 안 이어지면 한 번만 다시 불러요
 //   4) 논문 옛 주소 · 현황판  5) 수식은 우리 서버 KaTeX  6) 저장 없이 미리보기  7) 회원 파일은 앱 화면의 스크립트가 못 돼요  8) Dock 파비콘 실패 → 🔗
-//   9) 배포본 서비스 워커가 캐시로 연 두 번째 방문에도 보안 머리말과 두 규칙이 걸려요
+//   9) 배포본 서비스 워커가 캐시로 연 두 번째 방문에도 보안 머리말이 그대로고 끼워 넣은 스크립트가 막혀요
 import { createServer, request as rawRequest } from "node:http";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -22,11 +22,9 @@ const DRAFT = `(async () => { const o = { text: "고친 것" };
   document.getElementById("t").textContent = JSON.stringify(o); })();`;
 
 export async function cspE2E({ browser, csp, BASE, H, ok, tv, w, h, user, until }) {
-  const POLICY = (await (await fetch(BASE + "/")).headers).get("content-security-policy-report-only") || "";
   const c = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block" });
   let page = null; const from = csp.seen.length; // 앞 구역이 낸 위반은 건드리지 않아요 (맨 끝에서 다 같이 봐요)
   try {
-    await c.route((u) => u.origin === new URL(BASE).origin && /^\/(papers\/(easy|embed))?$/.test(u.pathname), async (route) => { const r = await route.fetch({ maxRedirects: 0 }); await route.fulfill({ response: r, headers: { ...r.headers(), "content-security-policy": r.headers()["content-security-policy"] + "; " + POLICY.split(";")[0] } }); });
     await c.request.post(BASE + "/api/auth/login", { headers: H, data: { username: user } });
     const post = async (path, data) => (await c.request.post(BASE + "/api" + path, { headers: H, data })).json();
     const p = await c.newPage();
@@ -40,9 +38,9 @@ export async function cspE2E({ browser, csp, BASE, H, ok, tv, w, h, user, until 
       const d = document.createElement("div"); d.innerHTML = `<img src="data:," onerror="window.__attr = 1">`; document.body.append(d);
       await new Promise((r) => setTimeout(r, 300)); d.remove(); s.remove(); return [window.__inline, window.__attr];
     });
-    await until(() => csp.probe.length >= 4); await sleep(300);
-    const caught = csp.probe.splice(0).map((v) => `${v.mode} ${v.rule}`).sort().join(); // 막는 규칙 · 시험 모드가 하나씩, 그 밖의 것은 없어야 해요
-    ok(home && !quiet && ran.every((x) => x === undefined) && caught === "enforce script-src-attr,enforce script-src-elem,report script-src-attr,report script-src-elem", `${tv} · script-src — 막아도 홈이 뜨고(위반 ${quiet}), 일부러 넣은 인라인 스크립트 · onerror= 는 막히고 감시에 잡혀요 (${caught})`);
+    await until(() => csp.probe.length >= 2); await sleep(300);
+    const caught = csp.probe.splice(0).map((v) => `${v.mode} ${v.rule}`).sort().join(); // 둘 다 막혔고, 그 밖의 것은 없어야 해요
+    ok(home && !quiet && ran.every((x) => x === undefined) && caught === "enforce script-src-attr,enforce script-src-elem", `${tv} · script-src — 막아도 홈이 뜨고(위반 ${quiet}), 일부러 넣은 인라인 스크립트 · onerror= 는 막히고 감시에 잡혀요 (${caught})`);
 
     // 2) 밝기: app.js 가 안 와도 boot-theme.js 가 첫 화면 전에 맞춰 둬요
     await c.route("**/js/app.js", (r) => r.abort());
@@ -153,11 +151,11 @@ export async function cspE2E({ browser, csp, BASE, H, ok, tv, w, h, user, until 
     // 9) 배포본 서비스 워커
     await swHeaders({ browser, BASE, ok, tv, w, h });
     const mine = csp.seen.slice(from);
-    ok(!mine.length, `${tv} · 막는 모드로 돌아본 화면의 위반 ${mine.length}건${mine.length ? " — " + mine.map(csp.show).slice(0, 5).join(" / ") : ""}`);
+    ok(!mine.length, `${tv} · 이 구역에서 돌아본 화면의 위반 ${mine.length}건${mine.length ? " — " + mine.map(csp.show).slice(0, 5).join(" / ") : ""}`);
   } finally { if (page) await c.request.delete(BASE + "/api/pages/" + page.id, { headers: H }).catch(() => {}); await c.close(); }
 }
 
-// 배포본의 서비스 워커(버전 · 목록 · 지문을 deploy.sh 처럼 찍은 것)를 개발 서버 앞에 끼워서: 캐시로 연 첫 화면에도 public/_headers 의 /* 머리말이 그대로 있고, 두 규칙이 정말 걸려요
+// 배포본의 서비스 워커(버전 · 목록 · 지문을 deploy.sh 처럼 찍은 것)를 개발 서버 앞에 끼워서: 캐시로 연 첫 화면에도 public/_headers 의 /* 머리말이 그대로 있고, 규칙이 정말 막아요
 async function swHeaders({ browser, BASE, ok, tv, w, h }) {
   const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8"), list = (a) => execFileSync(process.execPath, ["scripts/assets.mjs", a], { encoding: "utf8" });
   const sw = read("public/sw.js").replace(/const VERSION = "[^"]*"/, 'const VERSION = "vtest"').replace(/const PRECACHE = \[[^\]]*\]/, () => "const PRECACHE = " + list("--list")).replace(/const HASHES = \{[^}]*\}/, () => "const HASHES = " + list("--hashes"));
@@ -176,18 +174,19 @@ async function swHeaders({ browser, BASE, ok, tv, w, h }) {
     await p.evaluate(async () => { const b = await (await fetch("/")).text(); await (await caches.open("dsm-static-vold")).put("/", new Response(b, { headers: { "content-type": "text/html; charset=utf-8" } })); });
     await visit("/"); const ctl = await p.waitForFunction(() => navigator.serviceWorker.controller && caches.keys().then((k) => k.includes("dsm-static-vtest") && !k.includes("dsm-static-vold")), null, { timeout: 30000 }).then(() => true, () => false);
     const a = await visit("/"), b = await visit("/index.html");
-    // 막는 규칙(base-uri)과 시험 규칙(script-src)이 캐시로 연 문서에서 걸리는지
+    // 캐시로 연 문서에서도 base 주소 바꾸기 · 인라인 스크립트 · onerror= 가 정말 안 되는지
     const hit = await p.evaluate(async () => {
       const out = new Set(); addEventListener("securitypolicyviolation", (e) => out.add(e.disposition + " " + e.effectiveDirective));
       const base = document.createElement("base"); base.href = "https://evil.example/"; document.head.prepend(base); const moved = document.baseURI.startsWith("https://evil"); base.remove();
-      const s = document.createElement("script"); s.textContent = "1"; document.head.append(s); s.remove();
-      await new Promise((r) => setTimeout(r, 300)); return { moved, rules: [...out].sort().join() };
+      const s = document.createElement("script"); s.textContent = "window.__in = 1"; document.head.append(s); s.remove();
+      const d = document.createElement("div"); d.innerHTML = `<img src="data:," onerror="window.__at = 1">`; document.body.append(d);
+      await new Promise((r) => setTimeout(r, 300)); d.remove(); return { moved, ran: !!(window.__in || window.__at), rules: [...out].sort().join() };
     });
     // 지금 버전 캐시에 머리말 없는 것이 들어 있어도 안 써요 (서버에 새로 받아 바꿔 담아요)
     await p.evaluate(async () => { const c = await caches.open("dsm-static-vtest"), t = await (await c.match("/")).text(); await c.put("/", new Response(t, { headers: { "content-type": "text/html; charset=utf-8" } })); });
     const bare = await visit("/");
     const back = await p.waitForFunction(() => caches.open("dsm-static-vtest").then((c) => c.match("/")).then((r) => r.headers.has("content-security-policy")), null, { timeout: 8000 }).then(() => true, () => false);
-    ok(ctl && block.length >= 7 && a.sw && b.sw && !a.bad.length && !b.bad.length && !hit.moved && hit.rules === "enforce base-uri,report base-uri,report script-src-elem" && !bare.bad.length && back,
-      `${tv} · 배포본 서비스 워커 — 캐시로 연 첫 화면(${a.sw} · ${b.sw})에 머리말 ${block.length}개 모두${[...a.bad, ...b.bad].length ? " 빠짐: " + [...new Set([...a.bad, ...b.bad])].join(", ") : ""} · 걸린 규칙 ${hit.rules} · 머리말 없는 옛 캐시는 안 써요 (${ctl} · ${!bare.bad.length} · ${back})`);
+    ok(ctl && block.length >= 6 && a.sw && b.sw && !a.bad.length && !b.bad.length && !hit.moved && !hit.ran && hit.rules === "enforce base-uri,enforce script-src-attr,enforce script-src-elem" && !bare.bad.length && back,
+      `${tv} · 배포본 서비스 워커 — 캐시로 연 첫 화면(${a.sw} · ${b.sw})에 머리말 ${block.length}개 모두${[...a.bad, ...b.bad].length ? " 빠짐: " + [...new Set([...a.bad, ...b.bad])].join(", ") : ""} · 끼워 넣은 스크립트 ${hit.ran ? "돎" : "막힘"} (${hit.rules}) · 머리말 없는 옛 캐시는 안 써요 (${ctl} · ${!bare.bad.length} · ${back})`);
   } finally { await c.close(); front.close(); front.closeAllConnections?.(); }
 }

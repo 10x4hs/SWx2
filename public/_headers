@@ -12,12 +12,11 @@
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
 # 보안 헤더 (앱 화면): 다른 사이트가 iframe 으로 감싸 클릭을 훔치지 못하게 · 플러그인/base 주소 바꾸기 금지 · MIME 추측 금지 · 다음부터 https 로만 (HSTS, Worker 응답은 src/lib/https.js)
-# script-src 는 아직 시험 모드(Report-Only)라 막지는 않고 콘솔에만 알려요. 인라인 스크립트 · onclick= · eval · 다른 CDN 을 더하지 마세요 (scripts/csp.test.mjs 가 잡아요 · 설명은 docs/guide/security.md)
+# script-src: 우리 파일과 YouTube IFrame API 의 두 길만 돌아요. 인라인 스크립트 · onclick= · eval · 다른 CDN 은 막혀요 → 새로 더하지 마세요 (scripts/csp.test.mjs 가 잡아요 · 설명은 docs/guide/security.md)
 /*
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: SAMEORIGIN
-  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'
-  Content-Security-Policy-Report-Only: script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; object-src 'none'; base-uri 'self'
+  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
   Permissions-Policy: geolocation=(), camera=(), microphone=(self), payment=()

@@ -28,7 +28,7 @@
 //   ㉘ 읽기 쉬움 — 주요 화면 글자 11px 이상 · 긴 글 12.5px 이상 · 작은 글 대비 4.5 · 홈 Tab 마다 초점 테 · 화면 바꿀 때 blur 없음 · 꾸밈 무한 반복 없음 (2026-11-16, e2e-read.mjs)
 //   ㉖ 할 일 보드 — 체크리스트 [보드 | 목록] · 새 할 일 · 끌어서 진행 중 → 완료(done 1) · ⌘Z/⌘⇧Z · 키보드 ← · 작은 할 일 2/3 · 필터 · 칸 더하기/지우기 · 홈 CheckList 숫자 · 폰 칸 하나씩 (2026-10-24, e2e-board.mjs)
 //   ㉙ 가벼운 첫 화면 — #/ 에서 관리자 · SVM · Psychology · MBA 모듈/CSS 안 받기 · CDN 이 멈춰도 홈 · Dock 마다 처음 열어도 그려짐 · SW 저장이 상관없는 API 캐시를 안 지움 (2026-11-16, e2e-lazy.mjs)
-//   ㉚ script-src 규칙 — 막는 모드로 바꿔 끼워도 홈 · 밝기 · 멈춤 복구 · 논문 옛 주소 · 수식 · 미리보기 · Dock 파비콘이 움직임 · 회원 파일은 앱 스크립트가 못 됨 (2026-12-26, e2e-csp.mjs). 다른 모든 구역의 위반도 모아 맨 끝에 봐요 (lib/csp-watch.mjs)
+//   ㉚ script-src 규칙 — 막는 채로 홈 · 밝기 · 멈춤 복구 · 논문 옛 주소 · 수식 · 미리보기 · Dock 파비콘이 움직임 · 회원 파일은 앱 스크립트가 못 됨 (2026-12-26, e2e-csp.mjs). 다른 모든 구역의 위반도 모아 맨 끝에 봐요 (lib/csp-watch.mjs)
 //      코드로 꾸미기 — JS 칸 없음 · 예전 JS 는 안 돌고 DB 에만 · CSS · HTML · 이름 · 아이콘 (2026-12-26, e2e-customize.mjs)
 //   ㉑ 계획 되돌리기 — 옮기기 · 길이 · 이름 · 지우기 · 추가 · ⌘Z/⌘⇧Z/Ctrl+Z/Ctrl+Y, 서버 값으로 확인 (2026-10-22)
 //   ㉒ 일기 블록 편집기 되돌리기 — 글 · Enter · "- " 목록을 한 단계씩, 커서 자리 · 저장된 값까지 (2026-10-22)
@@ -92,7 +92,7 @@ const MULTI = {
 };
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-const csp = watchCsp(browser, BASE); // 모든 구역에서 난 CSP 위반(시험 모드 포함) → 맨 끝에서 하나라도 있으면 실패
+const csp = watchCsp(browser, BASE); // 모든 구역에서 난 CSP 위반 → 맨 끝에서 하나라도 있으면 실패
 try {
   for (const [w, h, tv] of [[1300, 900, "컴퓨터", "desktop"], [390, 844, "폰", "phone"]].filter((v) => VIEWPORTS.includes(v[3]))) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
@@ -2464,7 +2464,7 @@ try {
   await section("lazy-load", () => lazyE2E({ browser, BASE, H, ok, VIEWPORTS, TEAM, tag }));
   // ---------- CIM 실전 CBT 15회 (#/cim/exam/cbt) — scripts/e2e-cimcbt.mjs (세트 파일 · 풀기 · 이어서 · 제출 · 6일 플랜) ----------
   await section("cimcbt", () => cimCbtE2E({ browser, BASE, H, ok, VIEWPORTS, TEAM, tag }));
-  ok(!csp.seen.length, `CSP 위반 ${csp.seen.length}건 (막는 규칙 · 시험 모드 · 돌린 구역 전부)${csp.seen.length ? "\n  " + [...new Set(csp.seen.map(csp.show))].slice(0, 20).join("\n  ") : ""}`);
+  ok(!csp.seen.length, `CSP 위반 ${csp.seen.length}건 (막는 규칙 · 돌린 구역 전부)${csp.seen.length ? "\n  " + [...new Set(csp.seen.map(csp.show))].slice(0, 20).join("\n  ") : ""}`);
 } finally {
   await browser.close();
   try { cleanup(); } catch {}

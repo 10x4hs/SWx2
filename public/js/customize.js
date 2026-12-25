@@ -1,7 +1,7 @@
 // Dock 아이콘 우클릭 → Customize: 화면마다 내 CSS · HTML 을 원본 위에 덮어씌워요 (본인 계정만, 원본 파일은 그대로).
 //   CSS  — 늘 켜져 있어요 (한 <style> 에 모아요). 화면만 바꾸려면 .host-<view> 로 시작하면 돼요
 //   HTML — 화면(nav:*)은 맨 위에 끼워 넣고, 버튼(ui:*)은 아이콘을 바꿔요
-//          (HTML 안의 onclick 같은 인라인 스크립트는 script-src 규칙이 켜지면 안 돌아요)
+//          (HTML 안의 onclick 같은 인라인 스크립트는 script-src 규칙(public/_headers)이 막아서 안 돌아요)
 import { api } from "./api.js";
 import { esc, toast } from "./util.js";
 import { icon, appIcon } from "./icons.js";
@@ -158,7 +158,7 @@ function openEditor(slot) {
   const scope = isUi ? UI[slot].sel : `.host-${slot.slice(4)}`;
   const hint = {
     css: `/* Only you see this. Scope to this screen with ${scope} */\n`,
-    html: isUi ? "<!-- Replaces the icon -->" : "<!-- Inserted at the top of the screen -->",
+    html: isUi ? "<!-- Replaces the icon. Scripts and onclick do not run -->" : "<!-- Inserted at the top of the screen. Scripts and onclick do not run -->",
   };
   const back = document.createElement("div");
   back.className = "palette-back cz-back";

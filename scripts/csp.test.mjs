@@ -1,5 +1,5 @@
 // script-src 규칙 (public/_headers) 과 그걸 깨는 코드가 새로 들어오지 않는지 — 서버 없이. 브라우저에서 정말 움직이는지는 e2e 의 csp 구역
-//   인라인 스크립트 · onclick= 같은 속성 · eval · 다른 CDN 의 스크립트는 규칙을 켜면(지금은 시험 모드) 안 돌아요
+//   인라인 스크립트 · onclick= 같은 속성 · eval · 다른 CDN 의 스크립트는 막혀서 안 돌아요
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -12,12 +12,11 @@ const PUB = new URL("../public/", import.meta.url), SRC = new URL("../src/", imp
 const read = (base, f) => readFileSync(new URL(f, base), "utf8");
 const files = (base, re) => readdirSync(fileURLToPath(base), { recursive: true }).map((f) => f.replaceAll("\\", "/")).filter((f) => re.test(f)).sort();
 
-test("_headers: 막는 CSP 는 그대로, script-src 는 시험 모드로 한 번", () => {
+test("_headers: 막는 CSP 하나에 script-src 까지 (시험용 Report-Only 는 없어요)", () => {
   const lines = read(PUB, "_headers").split("\n").map((l) => /^\s+(content-security-policy[\w-]*):\s*(.+?)\s*$/i.exec(l)).filter(Boolean).map((m) => [m[1].toLowerCase(), m[2]]);
   assert.deepEqual(lines, [
-    ["content-security-policy", "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"],
     // YouTube 는 IFrame API 가 정말 부르는 두 길만: iframe_api → /s/player/<판>/www-widgetapi.js (호스트를 통째로 열면 그 안의 다른 스크립트 · 넘겨 주기 주소도 열려요)
-    ["content-security-policy-report-only", "script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; object-src 'none'; base-uri 'self'"],
+    ["content-security-policy", "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/"],
   ]);
 });
 
