@@ -19,7 +19,7 @@
   <link rel="preload" href="/assets/fonts/GeistVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin>
   <!-- 한글 글꼴(Pretendard): 통째(2MB) 대신 화면에 쓰인 글자 묶음만 받아요 (jsDelivr 는 한국에서 바로 응답해요).
-       첫 화면을 CDN 이 막지 않게 아래 스크립트가 붙여요 (스크립트로 붙인 CSS 는 화면 그리기를 기다리게 하지 않아요 · font-display: swap).
+       첫 화면을 CDN 이 막지 않게 boot-theme.js 가 붙여요 (스크립트로 붙인 CSS 는 화면 그리기를 기다리게 하지 않아요 · font-display: swap).
        화면 하나만 쓰는 CSS · 글꼴(easy · news · mba · dev · cim · psy · svm · 명조 · Plex Mono)은 그 화면을 열 때 받아요 (js/view-loader.js) -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="/css/tokens.css">
@@ -36,27 +36,7 @@
   <link rel="stylesheet" href="/css/board.css"><!-- 할 일 보드 (체크리스트 보드 보기) -->
   <link rel="stylesheet" href="/css/actions.css"><!-- ⋯ 칸 메뉴 버튼 · 단축키 창 -->
   <link rel="stylesheet" href="/css/phone.css"><!-- 폰(≤860px) 모던 글래스 — 맨 마지막이라 같은 세기면 이겨요 -->
-  <script>
-    // 화면 꾸미기를 첫 화면 전에 맞춰요 (깜빡임 없이) — js/theme.js 와 같은 규칙. 기본은 다크 (레퍼런스 영상 4개 중 3개가 어두운 무대).
-    (function () {
-      var pf = document.createElement("link"); pf.rel = "stylesheet"; pf.href = "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"; document.head.appendChild(pf);
-      var d = document.documentElement, p = {}, mq = function (q) { try { return matchMedia(q).matches; } catch (e) { return false; } };
-      try { p = JSON.parse(localStorage.getItem("trio-ui") || "null") || { theme: localStorage.getItem("trio-theme") }; } catch (e) {}
-      d.dataset.theme = p.theme === "auto" ? (mq("(prefers-color-scheme: light)") ? "light" : "dark") : p.theme === "light" ? "light" : "dark";
-      if (/^(ash|sand|sage|aurora|smoke|tide|bloom|ember|grove|dusk|hills|bay|dune|peach|lagoon|nebula|prism|flow|lava|drift)$/.test(p.wall)) d.dataset.wall = p.wall;
-      if (/^(multi|blue|indigo|purple|pink|red|orange|yellow|green|teal|graphite)$/.test(p.accent)) d.dataset.accent = p.accent;
-      if (p.glass === "clear") d.dataset.glass = "clear";
-      if (p.solid === true || mq("(prefers-reduced-transparency: reduce)")) d.dataset.solid = "1";
-      if (/^(soft|medium|strong)$/.test(p.fx)) d.dataset.fx = p.fx;
-      if (/^(s|l|xl)$/.test(p.size)) d.dataset.size = p.size;
-      if (/^(round|square)$/.test(p.radius)) d.dataset.radius = p.radius;
-      var gf = { round: "Gowun+Dodum", serif: "Noto+Serif+KR:wght@400;600;700", hand: "Gaegu:wght@400;700", mono: "JetBrains+Mono:wght@400;600" };
-      if (/^(pretendard|system|round|serif|hand|mono)$/.test(p.font)) {
-        d.dataset.font = p.font;
-        if (gf[p.font]) { var l = document.createElement("link"); l.rel = "stylesheet"; l.id = "thm-font-" + p.font; l.href = "https://fonts.googleapis.com/css2?family=" + gf[p.font] + "&display=swap"; document.head.appendChild(l); }
-      }
-    })();
-  </script>
+  <script src="/js/boot-theme.js"></script><!-- 첫 화면 전에: 밝기 · 배경 · 강조 색 · 글꼴 (인라인은 script-src 가 막아서 파일로) -->
   <!-- modulepreload:start (node scripts/assets.mjs 가 써요) -->
   <link rel="modulepreload" href="/js/ai-command.js">
   <link rel="modulepreload" href="/js/ai-pick.js">
@@ -130,26 +110,7 @@
   <link rel="modulepreload" href="/vendor/marked.esm.js">
   <link rel="modulepreload" href="/vendor/purify.es.mjs">
   <!-- modulepreload:end -->
-  <script>
-    // 멈춤 복구: 배포 직후 저장해 둔 예전 파일과 새 파일이 섞이면 모듈이 안 이어져 'SWx2' 화면에서 멈춰요.
-    // 그러면 저장한 코드(SW 캐시)를 비우고 한 번만 다시 불러요 (같은 탭에서 두 번은 안 해요 — 무한 새로고침 방지)
-    (function () {
-      var K = "swx2-boot-fix", done = false;
-      function fix() {
-        if (done || window.__swx2Boot) return; done = true;
-        try { if (sessionStorage.getItem(K)) return; sessionStorage.setItem(K, "1"); } catch (e) { return; }
-        var p = [];
-        try { if (window.caches) p.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
-        try { if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
-        Promise.all(p).catch(function () {}).then(function () { location.reload(); });
-      }
-      // 모듈 연결 실패(없는 export 등)는 곧바로 · 그 밖엔 다 불렀는데도 시작 안 했을 때 (느린 날을 생각해 넉넉히)
-      addEventListener("error", function (e) { if (!window.__swx2Boot && /export|import|module/i.test(String(e.message || ""))) fix(); });
-      addEventListener("load", function () { setTimeout(fix, 4000); });
-      // 잘 시작했으면 표시를 지워요 (다음 배포 때 또 복구할 수 있게)
-      addEventListener("load", function () { setTimeout(function () { if (window.__swx2Boot) try { sessionStorage.removeItem(K); } catch (e) {} }, 5000); });
-    })();
-  </script>
+  <script src="/js/boot-recover.js"></script><!-- 멈춤 복구: 모듈이 안 이어지면 한 번만 다시 불러요 -->
   <script type="module" src="/js/app.js"></script>
   <script type="module" src="/js/pwa.js"></script>
 </head>

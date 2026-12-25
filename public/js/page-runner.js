@@ -1,6 +1,7 @@
 // 사용자 페이지 러너 — /pf/<id>/index.html 을 sandbox iframe 에 띄우고(allow-same-origin 없음 → 쿠키 · fetch("/api") 못 씀),
 // 페이지 안 브리지(public/js/page-bridge.js)와 postMessage 로 이야기해요. 부를 수 있는 앱 API 는 허용 목록(page-guard.js)만:
 // 내 페이지는 페이지 규칙에 적힌 것, 남이 공유한 페이지는 이 페이지 저장소 · /me · /users 만.
+// 저장 없이 미리보기도 같은 iframe · 같은 주소예요: 서버가 빈 틀(page-preview.js)을 주면 고친 html 을 postMessage 로 넘겨요.
 // kind=url 페이지는 바깥 사이트를 그대로 iframe 으로 (브리지 없음).
 import { api } from "./api.js";
 import { toast, ymd, today, esc } from "./util.js";
@@ -14,6 +15,17 @@ function themeInfo() {
   return { cssVars, theme: { dark, bg: v("--page-bg") || v("--bg"), ink: v("--ink"), ink2: v("--ink-2"), ink3: v("--ink-3"), line: v("--line"), accent: v("--accent"), blue: v("--c-blue"), green: v("--c-green"), amber: v("--c-amber"), rose: v("--c-rose"), teal: v("--c-teal"), font: v("--font") } };
 }
 
+// 저장 없이 미리보기: 고친 파일들로 html 한 장을 만들어요 (같이 고친 css · js 는 인라인으로, 나머지 상대 경로는 저장된 파일로 가요)
+function previewHtml(files) {
+  const tag = `<script src="/js/page-bridge.js"></script>`;
+  let html = files["index.html"] || "<p>index.html 이 없어요.</p>";
+  for (const [path, content] of Object.entries(files)) {
+    if (/\.css$/i.test(path)) html = html.replace(new RegExp(`<link[^>]+href=["']\\.?/?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'][^>]*>`, "i"), () => `<style data-f="${path}">${content.replace(/<\/style/gi, "<\\/style")}</style>`);
+    if (/\.m?js$/i.test(path)) html = html.replace(new RegExp(`<script[^>]+src=["']\\.?/?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'][^>]*>\\s*</script>`, "i"), () => `<script data-f="${path}">${content.replace(/<\/script/gi, "<\\/script")}</script>`);
+  }
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + tag) : tag + html;
+}
+
 export function mountRunner(host, ctx, page, { preview = null } = {}) {
   const readonly = page.user_id !== ctx.me.id;
   const f = document.createElement("iframe");
@@ -23,17 +35,7 @@ export function mountRunner(host, ctx, page, { preview = null } = {}) {
   // sandbox iframe 안의 하위 요청(style.css · app.js …)에는 로그인 쿠키가 안 붙어요 → 페이지 파일 토큰을 주소에 넣어요(/pf/<id>/~<토큰>/)
   const load = (token) => {
     const dir = `/pf/${encodeURIComponent(page.id)}/${token ? `~${token}/` : ""}`;
-    if (preview) { // 저장 없이 미리보기: 파일들을 srcdoc 으로 (상대 경로는 /pf/ 로 가도록 <base>)
-      const base = `<base href="${location.origin}${dir}">`, tag = `<script src="/js/page-bridge.js"></script>`;
-      let html = preview["index.html"] || "<p>index.html 이 없어요.</p>";
-      // 미리보기에서는 같이 고친 css/js 도 바로 반영되게 인라인으로 끼워요
-      for (const [path, content] of Object.entries(preview)) {
-        if (/\.css$/i.test(path)) html = html.replace(new RegExp(`<link[^>]+href=["']\\.?/?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'][^>]*>`, "i"), () => `<style data-f="${path}">${content.replace(/<\/style/gi, "<\\/style")}</style>`);
-        if (/\.m?js$/i.test(path)) html = html.replace(new RegExp(`<script[^>]+src=["']\\.?/?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'][^>]*>\\s*</script>`, "i"), () => `<script data-f="${path}">${content.replace(/<\/script/gi, "<\\/script")}</script>`);
-      }
-      html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + base + tag) : base + tag + html;
-      f.srcdoc = html;
-    } else f.src = `${dir}index.html?v=${page.updated_at || 0}`;
+    f.src = `${dir}index.html?${preview ? "preview=1" : "v=" + (page.updated_at || 0)}`;
   };
   api.pageFileToken(page.id).then((r) => load(r.token), () => load(null));
   host.replaceChildren(f);
@@ -70,6 +72,10 @@ export function mountRunner(host, ctx, page, { preview = null } = {}) {
     if (e.source !== f.contentWindow) return;
     const m = e.data; if (!m || !m.trio) return;
     if (m.type === "hello") { boot(); return; }
+    if (m.type === "preview-ready") { // 빈 틀(page-preview.js)이 떴어요 → 고친 내용을 한 번만 넘겨요 (페이지 코드가 iframe 을 다른 사이트로 옮긴 뒤 또 달라고 하면 안 줘요)
+      if (preview) { f.contentWindow.postMessage({ trio: true, type: "preview", html: previewHtml(preview) }, "*"); preview = null; }
+      return;
+    }
     if (!m.id) return;
     try { f.contentWindow.postMessage({ trio: true, id: m.id, result: await handle(m) }, "*"); }
     catch (err) { f.contentWindow.postMessage({ trio: true, id: m.id, error: err.message || "실패했어요." }, "*"); }
@@ -102,7 +108,7 @@ function mountBrowser(host, ctx, page, f) {
     let check = { embeddable: true };
     try { check = await api.embedCheck(url); } catch (e) { check = { embeddable: false, reason: e.message }; }
     if (!alive) return;
-    f.remove(); f.removeAttribute("sandbox"); f.removeAttribute("srcdoc");
+    f.remove(); f.removeAttribute("sandbox");
     if (check.embeddable) {
       setMode("direct");
       f.setAttribute("allow", "fullscreen; clipboard-write; autoplay; picture-in-picture");
