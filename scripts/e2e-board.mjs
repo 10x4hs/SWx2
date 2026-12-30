@@ -1,7 +1,8 @@
 // ㉔ 할 일 보드 화면 검사 (2026-10-24) — e2e.mjs 가 컴퓨터 · 폰 크기마다 불러요. 이 파일만 따로 돌려도 돼요:
 //   NODE_PATH=… BASE=http://127.0.0.1:8812 node scripts/e2e-board.mjs     (임시 계정 t_ebd… 을 만들었다가 지워요 · SHOTS=폴더 면 밝은/어두운 화면도 찍어요)
 //   1) 체크리스트 [보드 | 목록] — 보드로 바꾸면 칸 셋(할 일 · 진행 중 · 완료) · 새로 열어도 보드(사람마다 기억)
-//   2) '새 할 일' → 할 일 칸에 적기 → 서버(오늘 · 칸 없음)
+//   2) '새 할 일' → 할 일 칸에 적기 → 서버(하는 날 없음 · 칸 없음) · 오늘만 보던 중이면 전체로
+//   2b) '오늘 하기' → 오늘 목록에 · '오늘 ×' → 다시 보드에만 · ⌘Z · 자세히 시트의 '오늘에서 빼기' / '오늘 하기'
 //   3) 끌어서 진행 중 → 완료 (끄는 동안 기울어진 카드 + 빈 자리) → 서버 status · done 1 · ⌘Z 로 진행 중 · ⌘⇧Z 다시 완료
 //   4) 자세히 시트: 작은 할 일 셋 · 둘 체크 → 카드 '2/3' · 서버 · 우선순위 1 긴급 · 프로젝트
 //   5) 필터: 우선순위 · 찾기 · 오늘 · 숫자 칩 · 필터 지우기
@@ -67,6 +68,7 @@ export async function boardE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs, shots 
 
     // 2) 새 할 일 → 할 일 칸
     step = "2 새 할 일";
+    await p.click("[data-range=today]"); await sleep(200);
     await p.click("#tb-new");
     await p.waitForSelector("[data-addform=todo] input", { timeout: 4000 });
     await p.fill("[data-addform=todo] input", T); await p.keyboard.press("Enter");
@@ -76,7 +78,31 @@ export async function boardE2E({ p, ctx, go, ok, tv, w, BASE, H, getErrs, shots 
     await p.keyboard.press("Escape");
     const s1 = await waitFor(() => byText(T)); let s2 = await byText(T2);
     if (s1) made.push(s1.id); if (s2) made.push(s2.id);
-    ok(s1 && s1.period === "D:" + today && s1.status === null && s1.done === 0 && (await colOfCard(T)) === "todo", `${tv} · 보드 — 할 일 칸에 더하기 (서버 ${s1?.period} · 칸 ${s1?.status})`);
+    const rangeNow = await p.evaluate(() => document.querySelector('[data-range][aria-selected="true"]')?.dataset.range);
+    ok(rangeNow === "all", `${tv} · 보드 — 오늘만 보다가 더하면 전체로 바꿔 새 카드를 보여요 (${rangeNow})`);
+    ok(s1 && s1.period === "B:" && s1.status === null && s1.done === 0 && (await colOfCard(T)) === "todo", `${tv} · 보드 — 할 일 칸에 더하기 (서버 ${s1?.period} · 칸 ${s1?.status})`);
+
+    // 2b) 하는 날: 새 카드는 오늘 목록(점수)에 없고, '오늘 하기' 를 눌러야 들어가요
+    step = "2b 오늘 하기";
+    const inToday = async (t) => ((await get(`/plans?periods=D:${today}`))?.plans || []).some((x) => x.text === t);
+    const nowBtn = (t) => `${cardSel(t)} [data-now]`;
+    const before = await inToday(T);
+    await p.click(nowBtn(T)); const t1 = await waitFor(() => inToday(T)); await sleep(300);
+    const lab1 = await p.$eval(nowBtn(T), (e) => e.textContent.trim() + "|" + e.classList.contains("on"));
+    await p.click(nowBtn(T)); const t2 = await waitFor(async () => !(await inToday(T))); await sleep(300);
+    const p2 = (await byText(T))?.period, lab2 = await p.$eval(nowBtn(T), (e) => e.textContent.trim() + "|" + e.classList.contains("on"));
+    ok(!before && t1 && t2 && p2 === "B:" && lab1 === "오늘|true" && lab2 === "오늘 하기|false", `${tv} · 보드 — 새 카드는 오늘에 없음 ${!before} · 오늘 하기 ${!!t1} (${lab1}) · 오늘에서 빼기 ${!!t2} (${p2} · ${lab2})`);
+    await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press(MODK + "+z");
+    const t3 = await waitFor(() => inToday(T)); await sleep(400);
+    await p.click(`${cardSel(T)} .tb-text`); await p.waitForSelector(".tb-sheet .tb-panel", { timeout: 4000 });
+    await p.click('.tb-sheet [data-day=""]'); const t4 = await waitFor(async () => (await byText(T))?.period === "B:"); await sleep(300);
+    const empty = await p.$eval(".tb-sheet [data-f=period]", (e) => e.value);
+    await p.click(`.tb-sheet [data-day="${today}"]`); const t5 = await waitFor(() => inToday(T)); await sleep(300);
+    await shot("today-sheet");
+    await p.keyboard.press("Escape"); await sleep(400);
+    ok(t3 && t4 && empty === "" && t5, `${tv} · 보드 — ⌘Z 로 다시 오늘 ${!!t3} · 시트에서 빼기 ${!!t4} · 넣기 ${!!t5}`);
+    await shot("today-chip");
+    await p.click(nowBtn(T2)); await waitFor(() => inToday(T2)); await sleep(300); // 아래 검사(오늘 필터 · 홈 숫자 · 목록 체크)는 오늘 할 일로 봐요
 
     // 3) 끌기: 진행 중 → 완료 · ⌘Z / ⌘⇧Z
     step = "3 끌어서 진행 중";

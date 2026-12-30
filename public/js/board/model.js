@@ -1,6 +1,7 @@
 // 할 일 보드의 계산만 모은 곳 (화면 없이 — scripts/smoke.mjs 가 그대로 불러 검사해요).
 //   colOf(p, ids)        이 할 일이 들어갈 칸: done 이면 '완료', 아니면 status(있는 칸일 때), 아니면 '할 일'
-//   whenOf(p)            그 할 일의 날짜 = 마감일(due) 이 있으면 마감일, 없으면 하는 날(period)
+//   NO_DAY               하는 날 없음 (period "B:") — 보드에만 있고 체크리스트 · 하루 점수에는 안 들어가요 (서버 src/board.js 와 같은 값)
+//   whenOf(p)            그 할 일의 날짜 = 마감일(due) 이 있으면 마감일, 없으면 하는 날(period), 그것도 없으면 끝낸 날(없으면 null)
 //   weekRange(t)         이번 주 월~일 'YYYY-MM-DD'
 //   kpis(list, t)        열린 일 · 이번 주 마감 · 늦은 일 · 이번 주 완료 · 프로젝트 수
 //   filterList(list, f, t)  기간(오늘 · 이번 주 · 전체) · 프로젝트 · 우선순위 · 글 찾기 · 숫자 칩
@@ -8,6 +9,7 @@
 //   subProgress(p)       작은 할 일 [끝낸 수, 전체]
 //   tagColor(name, tags) 프로젝트 색 (정해 둔 색, 없으면 이름으로 늘 같은 색)
 
+export const NO_DAY = "B:";
 export const COLORS = ["blue", "green", "amber", "rose", "violet", "teal", "orange", "gray"];
 const pad = (n) => String(n).padStart(2, "0");
 export const ymdOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -19,7 +21,7 @@ export function colOf(p, ids) {
   return s && s !== "done" && ids.includes(s) ? s : "todo";
 }
 export const dayOf = (p) => (typeof p.period === "string" && p.period.startsWith("D:") ? p.period.slice(2) : null);
-export const whenOf = (p) => p.due || dayOf(p);
+export const whenOf = (p) => p.due || dayOf(p) || (p.done && p.done_at ? ymdOf(new Date(p.done_at)) : null);
 
 export function weekRange(t = new Date()) {
   const d = new Date(t.getFullYear(), t.getMonth(), t.getDate());

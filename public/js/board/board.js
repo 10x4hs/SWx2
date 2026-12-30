@@ -3,6 +3,7 @@
 //   위: 제목 · 요약 · 숫자 칩(열린 일 · 이번 주 마감 · 늦은 일 · 이번 주 완료 — 누르면 그것만) · 필터(오늘/이번 주/전체 · 프로젝트 · 우선순위 · 찾기)
 //   칸: 이름(두 번 눌러 바꾸기) · 개수 · + (그 칸에 바로 적기) · ⋯ (이름 · 옮기기 · 지우기) · 끝에 '칸 더하기'
 //   카드: 프로젝트 색 태그 · 우선순위 깃발(1 긴급 빨강 · 2 높음 주황) · 이름 · 작은 할 일 막대 2/3 · 마감일(늦으면 빨강) · 메모 표시
+//   하는 날: 새 카드는 '하는 날 없음' — 보드에만 있고 체크리스트 · 하루 점수에는 안 들어가요. 카드의 '오늘 하기' = 오늘 체크리스트로, '오늘 ×' = 다시 보드에만 (2026-12-31)
 //   끌기: 마우스 · 길게 누르기(터치) — 기울어진 채 따라오고, 놓으면 그 칸 그 자리. '완료' 칸 = 끝냄(done 1), 빼면 다시 열림
 //   키보드: 카드에서 ← → = 옆 칸으로 · Alt+↑↓ = 칸 안에서 순서 · ↑↓ = 위아래 카드 · Enter = 자세히 · Delete = 지우기
 //   되돌리기: 옮기기 · 고치기 · 더하기 · 지우기 · 작은 할 일 · 칸 바꾸기 모두 ⌘Z / ⌘⇧Z (서버에도 반대 요청, undo.js 의 "plan" 묶음)
@@ -77,11 +78,14 @@ export function mountBoard(root, ctx) {
   const inCol = (list, col) => list.filter((p) => M.colOf(p, ids()) === col).sort(M.byOrder);
 
   // ---------- 그리기 ----------
+  // 오늘 할 일이면 '오늘 ×'(빼기), 아니면 '오늘 하기'. 끝낸 카드는 ⋯ 메뉴 · 자세히에서
+  const todayBtn = (p, on) => `<button type="button" class="tb-now${on ? " on" : ""}" data-now="${esc(p.id)}" aria-label="${esc(p.text)} — ${on ? "오늘에서 빼기" : "오늘 하기"}" title="${on ? "오늘에서 빼기 · 보드에만 남아요" : "오늘 체크리스트에 넣기 · 오늘 점수에 들어가요"}">${on ? `오늘${icon.x(11)}` : "오늘 하기"}</button>`;
   function card(p, t) {
     const late = M.isLate(p, t), [d, n] = M.subProgress(p), pr = PRIO[p.priority], day = M.dayOf(p);
     const top = (p.project ? `<span class="tb-proj" style="--tc:var(--tb-${M.tagColor(p.project, S.tags)})">${esc(p.project)}</span>` : "") + (pr ? `<span class="tb-flag p-${p.priority}">${FLAG}${pr.label}</span>` : "");
     const meta = (p.due ? `<span class="tb-due${late ? " late" : ""}" title="마감일">${CAL}${late ? "늦음 · " : ""}${esc(M.dayLabel(p.due))}</span>` : day && day !== t ? `<span class="tb-day" title="하는 날">${esc(M.dayLabel(day))}</span>` : "")
-      + (p.note ? `<span class="tb-noteic" title="메모 있음">${NOTE}</span>` : "");
+      + (p.note ? `<span class="tb-noteic" title="메모 있음">${NOTE}</span>` : "")
+      + (p.done ? "" : todayBtn(p, day === t));
     const label = [p.text, p.project && `프로젝트 ${p.project}`, pr && `우선순위 ${pr.label}`, p.due && `마감 ${M.dayLabel(p.due)}${late ? " 늦음" : ""}`, n && `작은 할 일 ${d}/${n}`].filter(Boolean).join(", ");
     return `<article class="tb-card${p.done ? " done" : ""}${late ? " late" : ""}" role="listitem" tabindex="0" data-id="${esc(p.id)}" aria-label="${esc(label)}">
       ${top ? `<div class="tb-card-top">${top}</div>` : ""}
@@ -163,13 +167,22 @@ export function mountBoard(root, ctx) {
     if (col !== M.colOf(p, ids())) say(`${p.text}, ${colName(col)} 칸으로 옮겼어요${how}`);
     return patch(p, after, label);
   }
+  // 하는 날 바꾸기: 오늘 = 오늘 체크리스트 · 점수로, 없음 = 보드에만
+  const isToday = (p) => M.dayOf(p) === ymd(today());
+  async function setToday(p, on) {
+    await patch(p, { period: on ? "D:" + ymd(today()) : M.NO_DAY }, on ? "오늘 하기" : "오늘에서 빼기");
+    if (isToday(p) === on) say(`${p.text}, ${on ? "오늘 할 일에 넣었어요" : "오늘에서 뺐어요"}`);
+    if (!on && S.f.range !== "all" && !visible().includes(byId(p.id))) toast("보드에만 남겼어요 · ‘전체’에서 보여요");
+  }
   const toggleDone = (p) => move(p, p.done ? "todo" : "done", 0);
 
   async function add(col, text) {
     const all = inCol(S.list, col), top = all[0]?.sort ?? null;
-    const b = { scope: "day", period: "D:" + ymd(today()), text: text.slice(0, 200), sort: M.sortBetween(null, top), ...(col !== "todo" ? { status: col } : {}), ...(S.f.project && S.f.project !== "-" ? { project: S.f.project } : {}) };
+    const b = { scope: "day", period: M.NO_DAY, text: text.slice(0, 200), sort: M.sortBetween(null, top), ...(col !== "todo" ? { status: col } : {}), ...(S.f.project && S.f.project !== "-" ? { project: S.f.project } : {}) };
     try {
-      const { plan } = await api.addPlan(b); S.list.push(plan); draw(); changed();
+      const { plan } = await api.addPlan(b); S.list.push(plan);
+      if (S.f.range !== "all" && !M.filterList([plan], { range: S.f.range }).length) { S.f.range = "all"; toast("하는 날 없는 카드라 ‘전체’로 바꿔서 보여 줘요"); } // 오늘 · 이번 주만 보던 중이면 새 카드가 숨어서
+      draw(); changed();
       let snap = { ...plan };
       u.push({
         label: "더하기",
@@ -270,11 +283,13 @@ export function mountBoard(root, ctx) {
     const cur = M.colOf(p, ids());
     openMenu(e, {
       title: p.text,
-      items: [{ k: "open", label: "자세히" }, { k: "done", label: p.done ? "끝냄 되돌리기" : "끝냄" }, { sep: true },
+      items: [{ k: "open", label: "자세히" }, { k: "done", label: p.done ? "끝냄 되돌리기" : "끝냄" },
+        { k: "now", label: isToday(p) ? "오늘에서 빼기" : p.done ? "오늘 한 일로 넣기" : "오늘 하기" }, { sep: true },
         ...S.cols.filter((c) => c.id !== cur).map((c) => ({ k: "to:" + c.id, label: `→ ${c.name}` })), { sep: true }, { k: "del", label: "지우기", danger: true }],
       onPick: (k) => {
         if (k === "open") return openDetail(p);
         if (k === "done") return toggleDone(p);
+        if (k === "now") return setToday(p, !isToday(p));
         if (k === "del") return del(p);
         if (k.startsWith("to:")) move(p, k.slice(3), 0);
       },
@@ -291,6 +306,7 @@ export function mountBoard(root, ctx) {
     const t = e.target;
     if (t.closest("#tb-back")) return window.trioBack?.();
     const ck = t.closest("[data-check]"); if (ck) { const p = byId(ck.dataset.check); if (p) toggleDone(p); return; }
+    const nw = t.closest("[data-now]"); if (nw) { const p = byId(nw.dataset.now); if (p) setToday(p, !isToday(p)); return; }
     const ad = t.closest("[data-add]"); if (ad) { S.adding = S.adding === ad.dataset.add ? null : ad.dataset.add; drawBoard(); return; }
     if (t.closest("#tb-new")) { S.adding = "todo"; drawBoard(); board.querySelector(".tb-col")?.scrollIntoView({ block: "nearest", inline: "start", behavior: "smooth" }); return; }
     const cm = t.closest("[data-colmenu]"); if (cm) return colMenu(e, cm.dataset.colmenu);

@@ -77,7 +77,13 @@
 .tb-meta { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-size: var(--fs-xs); }
 .tb-due, .tb-day { display: inline-flex; align-items: center; gap: 4px; }
 .tb-due.late { color: var(--tb-red); font-weight: 600; }
-.tb-noteic { display: inline-flex; margin-left: auto; }
+.tb-noteic { display: inline-flex; }
+.tb-noteic:last-child { margin-left: auto; }
+/* 하는 날: '오늘 하기'(조용한 버튼) · '오늘 ×'(오늘 할 일이라는 표시 + 빼기) */
+.tb-now { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: auto; height: 24px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 500 var(--fs-xs) var(--font); white-space: nowrap; cursor: pointer; transition: background var(--d-fast) var(--ease), color var(--d-fast) var(--ease); }
+.tb-now:hover { background: var(--hover); color: var(--ink); }
+.tb-now.on { border-color: transparent; background: color-mix(in srgb, var(--tb-blue) 18%, transparent); color: color-mix(in srgb, var(--tb-blue) 70%, var(--ink)); font-weight: 600; }
+.tb-now.on:hover { background: color-mix(in srgb, var(--tb-blue) 28%, transparent); }
 
 /* 끄는 중 */
 .tb-card.is-ph { background: transparent; border: 1.5px dashed var(--line-2); box-shadow: none; }
@@ -109,6 +115,7 @@ body.tb-dragging .tb-col:has(.is-ph) { background: color-mix(in srgb, var(--tb-c
   .tb-addcol { scroll-snap-align: start; min-height: 46vh; width: 100%; }
   .tb-col-act .icon-btn { width: 34px; height: 34px; }
   .tb-check { width: 24px; height: 24px; }
+  .tb-now { height: 34px; padding: 0 12px; }
   .tb-tabs { position: sticky; bottom: 6px; z-index: 5; display: flex; gap: 4px; padding: 4px; margin: 0 auto; width: max-content; max-width: 100%; overflow-x: auto; border-radius: 999px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--glass-edge); box-shadow: var(--e-3); scrollbar-width: none; }
   .tb-tabs button { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font: 500 var(--fs-base) var(--font); white-space: nowrap; }
   .tb-tabs button b { font-weight: 600; color: var(--ink-3); margin-left: 2px; }
