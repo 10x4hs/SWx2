@@ -163,6 +163,7 @@ function swipeAway(el) {
 }
 
 export function planHash(p) {
+  if (p.period === "B:") return "#/checklist/board"; // 하는 날 없는 보드 카드
   const v = p.period.slice(2);
   return p.scope === "day" ? "#/calendar/" + v : `#/goals/${p.scope}/${v}`;
 }

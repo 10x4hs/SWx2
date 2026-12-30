@@ -693,6 +693,30 @@ await section("board", async () => {
   r = await call("b", "PATCH", "/plans/" + bp.id, { status: "doing" }); ok(r.status === 403, "board: others can't move my card");
   r = await call("b", "PATCH", "/plans/" + bp.id, { subtasks: [] }); ok(r.status === 403, "board: others can't edit my subtasks");
   // 칸 설정
+  // 하는 날 없는 카드 (period "B:", 2026-12-31): 보드에만 있고 하루 목록 · 하루 점수에는 안 들어가요. 날을 넣으면 그날 것, 빼면 다시 보드에만
+  const day0 = "2026-09-29", onDay = async (id) => ((await call("a", "GET", "/plans?periods=D:" + day0)).data?.plans || []).some((x) => x.id === id);
+  const onBoard = async (id, who = "a") => ((await call(who, "GET", "/plans/board?since=2026-12-01&done_since=0")).data?.plans || []).some((x) => x.id === id);
+  const total = async () => (await call("a", "POST", "/records", { day: day0 })).data?.record;
+  const base = await P({ period: "D:" + day0, text: "그날 할 일" }), rec0 = await total();
+  r = await P({ period: "B:", text: "언젠가 할 일" }); const nd = r.data?.plan;
+  ok(r.status === 201 && nd?.period === "B:" && nd.scope === "day" && (await onBoard(nd.id)) && !(await onDay(nd.id)), "board undated: POST period B: → on the board, not on a day");
+  r = await P({ period: "B:", text: "날 없이 끝낸 일", status: "done" }); const ndd = r.data?.plan, rec1 = await total();
+  ok(ndd?.done === 1 && (await onBoard(ndd.id)) && rec1.score === rec0.score && rec1.total === rec0.total && rec1.done === rec0.done, "board undated: open or done, it doesn't touch the day score");
+  r = await call("a", "PATCH", "/plans/" + nd?.id, { period: "D:" + day0 }); const rec2 = await total();
+  ok(r.status === 200 && (await onDay(nd.id)) && (await onBoard(nd.id)) === false && rec2.total === rec0.total + 1, "board undated: giving it a day puts it in that day's list and score");
+  r = await call("a", "PATCH", "/plans/" + nd?.id, { missed: true }); r = await call("a", "PATCH", "/plans/" + nd?.id, { period: "B:" }); const rec3 = await total();
+  ok(r.status === 200 && r.data.plan.period === "B:" && r.data.plan.missed === 0 && !(await onDay(nd.id)) && (await onBoard(nd.id)) && rec3.total === rec0.total && rec3.score === rec0.score, "board undated: taking the day off → board only, score back, 못함 cleared");
+  r = await P({ period: "B:", start: "09:00" }); ok(r.status === 400, "board undated: POST with a start time 400");
+  r = await call("a", "PATCH", "/plans/" + nd?.id, { start: "09:00" }); ok(r.status === 400, "board undated: PATCH start without a day 400");
+  r = await call("a", "PATCH", "/plans/" + nd?.id, { start: "09:00", mins: 30, period: "D:" + day0 }); ok(r.status === 200 && r.data.plan.start === "09:00", "board undated: start together with a day is fine");
+  r = await call("a", "PATCH", "/plans/" + nd?.id, { period: "B:" }); ok(r.status === 200 && r.data.plan.start === null && r.data.plan.mins === 30, "board undated: taking the day off a timed plan clears its start");
+  r = await call("a", "POST", "/plans", { scope: "week", period: "B:", text: "x" }); ok(r.status === 400, "board undated: only for day plans");
+  r = await call("a", "POST", "/plans/carry", { scope: "day", from: "B:", to: "D:" + day0 }); const c1 = r.status; r = await call("a", "POST", "/plans/carry", { scope: "day", from: "D:" + day0, to: "B:" }); ok(c1 === 400 && r.status === 400, "board undated: carry only moves between days");
+  r = await call("a", "GET", "/plans?periods=B:"); const mine = (r.data?.plans || []).some((x) => x.id === nd?.id);
+  const aId = (await call("a", "GET", "/me")).data?.user?.id; r = await call("b", "GET", "/plans?periods=B:&user=" + aId);
+  ok(mine && !!aId && !(r.data?.plans || []).length, "board undated: I can read mine, friends can't");
+  for (const x of [nd, ndd, base.data?.plan]) if (x) await call("a", "DELETE", "/plans/" + x.id);
+  await total();
   r = await call("a", "GET", "/plans/board/cols"); ok(r.status === 200 && r.data.cols.map((c) => c.id).join() === "todo,doing,done" && r.data.updated_at === 0, "board cols: default 할 일 · 진행 중 · 완료");
   r = await call("a", "PUT", "/plans/board/cols", { cols: [{ id: "todo", name: "할 일" }, { id: "doing", name: "진행" }] }); ok(r.status === 400, "board cols: can't remove 완료");
   r = await call("a", "PUT", "/plans/board/cols", { cols: [{ id: "todo", name: "할 일" }, { id: "todo", name: "또" }, { id: "done", name: "완료" }] }); ok(r.status === 400, "board cols: duplicate id 400");
@@ -718,6 +742,8 @@ await section("board", async () => {
   ok(M.filterList(L, { project: "-" }, t).length === 2 && M.filterList(L, { prio: "urgent" }, t).length === 1 && M.filterList(L, { q: "검토" }, t)[0]?.id === "4" && M.filterList(L, { kpi: "late" }, t)[0]?.id === "2", "board model: project · priority · search (subtasks) · KPI filter");
   ok(M.sortBetween(1, 3) === 2 && M.sortBetween(null, 10) < 10 && M.sortBetween(10, null) > 10 && M.sortBetween(null, null, 99) === 99 && M.sortBetween(4, 4) > 4, "board model: sort between neighbours");
   ok(M.subProgress(L[3]).join("/") === "1/2" && M.tagColor("논문") === M.tagColor("논문") && M.tagColor("논문", { 논문: "teal" }) === "teal", "board model: subtask progress · stable tag colours");
+  const U = [{ id: "u1", period: "B:", done: 0 }, { id: "u2", period: "B:", done: 1, done_at: t.getTime() }, { id: "u3", period: "B:", done: 0, due: "2026-10-21" }];
+  ok(M.dayOf(U[0]) === null && M.whenOf(U[0]) === null && M.filterList(U, { range: "all" }, t).length === 3 && M.filterList(U, { range: "today" }, t).map((x) => x.id).join() === "u2,u3" && M.filterList(U, { range: "week" }, t).map((x) => x.id).join() === "u2,u3", "board model: undated shows in 전체 only (finished today or due today also in 오늘 / 이번 주)");
   for (const x of [bp, bd, old, timed, far, farNo]) await call("a", "DELETE", "/plans/" + x.id);
 });
 

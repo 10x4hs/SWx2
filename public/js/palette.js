@@ -96,7 +96,7 @@ export function openPalette() {
     const scopeName = { year: "올해", month: "월간", week: "주간", day: "하루" };
     items = [
       ...found.notes.map((n) => ({ grp: "노트", noteId: n.id, t: n.title, s: (n.snippet || "").replace(/\s+/g, " "), ic: `<span class="dot" style="--c:${esc(ctx.user(n.user_id)?.color || "#999")}"></span>`, run: () => ctx.go("#/notes/" + n.id) })),
-      ...found.plans.map((p) => ({ grp: "내 계획", t: p.text, s: `${scopeName[p.scope]} · ${p.period.slice(2)}${p.done ? " · 완료" : ""}`, run: () => ctx.go(planHash(p)) })),
+      ...found.plans.map((p) => ({ grp: "내 계획", t: p.text, s: `${p.period === "B:" ? "할 일 보드" : `${scopeName[p.scope]} · ${p.period.slice(2)}`}${p.done ? " · 완료" : ""}`, run: () => ctx.go(planHash(p)) })),
       ...cmds,
       ...(q && !found.notes.some((n) => n.title.toLowerCase() === q.toLowerCase()) ? [{ grp: "만들기", t: `새 노트: ${q}`, s: "Enter로 만들기", run: () => loadView("notes").then((m) => m.createNote(ctx, q)) }] : []),
     ];

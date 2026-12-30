@@ -4,7 +4,7 @@
 //   sh.refresh(p, cols, tags)   되돌리기 · 다른 곳에서 바뀌면 다시 그려요 · sh.close()
 import { esc, ymd, today, addDays } from "../util.js";
 import { icon } from "../icons.js";
-import { COLORS, tagColor, subProgress, dayOf } from "./model.js";
+import { COLORS, tagColor, subProgress, dayOf, NO_DAY } from "./model.js";
 
 export const PRIO_CHIPS = [
   { k: "max", n: 1, label: "긴급" }, { k: "xhigh", n: 2, label: "높음" }, { k: "high", n: 3, label: "보통" },
@@ -21,7 +21,7 @@ export function openSheet({ p, cols, tags, projects, colOf, on }) {
 
   function draw() {
     const [d, n] = subProgress(cur), proj = cur.project || "", col = colOf(cur), subs = cur.subtasks || [];
-    const t = ymd(today());
+    const t = ymd(today()), day = dayOf(cur);
     host.innerHTML = `
       <div class="tb-sheet-back" data-x></div>
       <section class="tb-panel">
@@ -48,7 +48,8 @@ export function openSheet({ p, cols, tags, projects, colOf, on }) {
             <span class="tb-quick">${[["오늘", t], ["내일", ymd(addDays(today(), 1))], ["다음 주", ymd(addDays(today(), 7))]].map(([l, v]) => `<button type="button" class="btn sm ghost" data-due="${v}">${l}</button>`).join("")}${cur.due ? `<button type="button" class="btn sm ghost" data-due="">지우기</button>` : ""}</span>
           </div>
           <span class="tb-pk">하는 날</span>
-          <div class="tb-pv"><input class="input sm" type="date" data-f="period" value="${esc(dayOf(cur) || "")}" aria-label="하는 날"></div>
+          <div class="tb-pv"><input class="input sm" type="date" data-f="period" value="${esc(day || "")}" aria-label="하는 날" title="비워 두면 보드에만 있고 체크리스트 · 점수에는 안 들어가요">
+            <span class="tb-quick">${day === t ? "" : `<button type="button" class="btn sm ghost" data-day="${t}">${cur.done ? "오늘 한 일로 넣기" : "오늘 하기"}</button>`}${day ? `<button type="button" class="btn sm ghost" data-day="">${day === t ? "오늘에서 빼기" : "날짜 빼기"}</button>` : ""}</span></div>
         </div>
         <section class="tb-subs">
           <h3>작은 할 일 ${n ? `<span class="tb-subn">${d}/${n}</span>` : ""}</h3>
@@ -72,6 +73,7 @@ export function openSheet({ p, cols, tags, projects, colOf, on }) {
 
   const subs = () => (cur.subtasks || []).map((s) => ({ ...s }));
   const val = (f) => host.querySelector(`[data-f="${f}"]`);
+  const setDay = (v) => { if ((v || null) !== dayOf(cur)) on.patch({ period: v ? "D:" + v : NO_DAY }, "하는 날"); }; // 비우면 보드에만
   function commit(f) {
     const el = val(f); if (!el) return;
     const v = el.value.trim();
@@ -79,7 +81,7 @@ export function openSheet({ p, cols, tags, projects, colOf, on }) {
     if (f === "project" && v !== (cur.project || "")) on.patch({ project: v || null }, "프로젝트");
     if (f === "note" && v !== (cur.note || "")) on.patch({ note: v || null }, "메모");
     if (f === "due" && (v || null) !== (cur.due || null)) on.patch({ due: v || null }, "마감일");
-    if (f === "period" && v && v !== dayOf(cur)) on.patch({ period: "D:" + v }, "하는 날");
+    if (f === "period" && !el.validity.badInput) setDay(v); // 날짜를 쓰다 만 상태는 '비움'이 아니에요
   }
   host.addEventListener("change", (e) => {
     const f = e.target.dataset.f;
@@ -109,6 +111,8 @@ export function openSheet({ p, cols, tags, projects, colOf, on }) {
     if (pr) { const v = pr.dataset.prio || null; if (v !== (cur.priority || null)) on.patch({ priority: v }, "우선순위"); return; }
     const dq = e.target.closest("[data-due]");
     if (dq) { const v = dq.dataset.due || null; if (v !== (cur.due || null)) on.patch({ due: v }, "마감일"); return; }
+    const dd = e.target.closest("[data-day]");
+    if (dd) return setDay(dd.dataset.day);
     const sd = e.target.closest("[data-subdel]");
     if (sd) { const s = subs(); s.splice(+sd.dataset.subdel, 1); on.patch({ subtasks: s }, "작은 할 일 지우기"); return; }
     const c = e.target.closest("[data-color]");

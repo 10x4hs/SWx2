@@ -2,7 +2,7 @@
 import { fail, json, body, now, uid, str, dayParam, yearParam } from "./http.js";
 import { PEERS } from "./teams.js";
 import { focusKick } from "./hub.js";
-import { registerBoard, boardFields, syncDone, outPlan } from "./board.js";
+import { registerBoard, boardFields, syncDone, outPlan, NO_DAY } from "./board.js";
 import { parseRef } from "./lib/routines.js";
 
 const PERIOD_RE = {
@@ -29,6 +29,9 @@ function checkPeriod(scope, period) {
   if (!PERIOD_RE[scope]) fail(400, "계획 종류가 올바르지 않아요.");
   if (typeof period !== "string" || !PERIOD_RE[scope].test(period)) fail(400, "기간 형식이 올바르지 않아요.");
 }
+// 하루 계획은 '하는 날 없음'(보드에만 있는 카드)도 돼요. 시각은 날이 있어야 넣을 수 있어요
+const checkPlanPeriod = (scope, period) => { if (scope !== "day" || period !== NO_DAY) checkPeriod(scope, period); };
+const checkUndated = (p) => { if (p.period === NO_DAY && p.start) fail(400, "하는 날이 없는 할 일에는 시각을 넣을 수 없어요. 날짜를 먼저 정해 주세요."); };
 function checkSlot(b, into) {
   if (b.start !== undefined) {
     if (b.start !== null && !TIME_RE.test(b.start)) fail(400, "시작 시각은 HH:MM 형식이에요.");
@@ -56,6 +59,7 @@ export function registerPlans(on) {
     const range = dm && dm[1] <= dm[2] && (Date.parse(dm[2]) - Date.parse(dm[1])) / 864e5 <= 62 ? ["D:" + dm[1], "D:" + dm[2]] : null;
     if (!periods.length && !range) return json({ plans: [] });
     const who = q.get("user") || user.id;
+    if (who !== user.id && periods.includes(NO_DAY)) fail(403, "하는 날 없는 할 일은 본인만 볼 수 있어요.");
     const where = [periods.length ? `period IN (${periods.map(() => "?").join(",")})` : "", range ? "(period >= ? AND period <= ?)" : ""].filter(Boolean).join(" OR ");
     const list = env.DB.prepare(
       `SELECT plans.*, (SELECT COALESCE(SUM(l.mins), 0) FROM logs l WHERE l.plan_id = plans.id AND l.kind = 'focus') AS focus_mins
@@ -83,9 +87,10 @@ export function registerPlans(on) {
 
   on("POST", "/plans", async ({ req, env, user }) => {
     const b = await body(req);
-    checkPeriod(b.scope, b.period);
+    checkPlanPeriod(b.scope, b.period);
     const p = { id: uid(), user_id: user.id, scope: b.scope, period: b.period, text: str(b.text, 200, "내용"), done: 0, missed: 0, start: null, mins: null, color: b.color === undefined ? null : tone(b.color), priority: b.priority === undefined ? null : prio(b.priority), sort: now(), created_at: now(), updated_at: now(), done_at: null, status: null, project: null, due: null, subtasks: null, note: null, group_id: b.group_id === undefined ? null : groupId(b.group_id) };
     if (b.scope === "day") checkSlot(b, p);
+    checkUndated(p);
     boardFields(b, p); // 보드: 칸 · 프로젝트 · 마감일 · 작은 할 일 · 메모 · 순서 (없으면 예전 그대로)
     if (p.status === "done") { p.done = 1; p.done_at = now(); }
     // 반복 회차를 지웠다 되돌리기(⌘Z): 내 반복이 아직 있고 그 회차가 비어 있으면 ref 를 다시 달고 '지운 날' 표시를 떼요
@@ -111,8 +116,9 @@ export function registerPlans(on) {
     if (b.done !== undefined) { next.done = b.done ? 1 : 0; next.done_at = b.done ? now() : null; if (b.done) next.missed = 0; }
     // 못함(빨간 표시) — 켜면 끝냄은 꺼져요
     if (b.missed !== undefined) { next.missed = b.missed ? 1 : 0; if (b.missed) { next.done = 0; next.done_at = null; } }
-    if (b.period !== undefined) { checkPeriod(p.scope, b.period); if (b.period !== p.period && b.missed === undefined) next.missed = 0; next.period = b.period; } // 다른 날로 미루면 못함 표시는 지워요
+    if (b.period !== undefined) { checkPlanPeriod(p.scope, b.period); if (b.period !== p.period && b.missed === undefined) next.missed = 0; next.period = b.period; if (b.period === NO_DAY) next.start = null; } // 다른 날로 미루면 못함 표시는 지워요
     if (p.scope === "day") checkSlot(b, next);
+    checkUndated(next);
     if (b.color !== undefined) next.color = tone(b.color);
     if (b.priority !== undefined) next.priority = prio(b.priority);
     if (b.group_id !== undefined) next.group_id = groupId(b.group_id);

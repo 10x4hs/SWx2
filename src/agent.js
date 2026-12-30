@@ -230,6 +230,7 @@ async function updatePlan(env, user, a) {
   const mins = a.mins !== undefined && p.scope === "day" ? (a.mins === null ? null : Math.min(1440, Math.max(1, Math.round(+a.mins) || 60))) : p.mins;
   let period = p.period;
   if (a.date && DATE_RE.test(a.date) && p.scope === "day") period = "D:" + a.date;
+  if (p.scope === "day" && !period.startsWith("D:") && start) return { error: "하는 날이 없는 보드 카드예요. 시각을 넣으려면 date(YYYY-MM-DD) 도 같이 줘." };
   let done = a.done === undefined ? p.done : a.done ? 1 : 0;
   let missed = a.missed === undefined ? (a.done ? 0 : p.missed || 0) : a.missed ? 1 : 0;
   if (missed && a.missed) done = 0;

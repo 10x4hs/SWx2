@@ -1,11 +1,13 @@
 // 할 일 보드 (#/checklist 의 '보드' 보기, 2026-10-24) — 체크리스트 할 일에 붙는 보드 칸 · 프로젝트 · 마감일 · 작은 할 일 · 메모와 사람별 칸 설정.
 //   boardFields(b, into)   POST · PATCH 본문의 새 칸 검사 (틀리면 400)
 //   syncDone(b, p, next)   '완료' 칸 = done 1 — 칸을 옮기든 체크를 하든 둘이 언제나 같게 맞춰요
-//   GET  /plans/board?since=YYYY-MM-DD&done_since=ms   내 열린 할 일(since 부터 · 마감일/칸이 있으면 날짜 상관없이) + done_since 뒤에 끝낸 할 일
+//   GET  /plans/board?since=YYYY-MM-DD&done_since=ms   내 열린 할 일(since 부터 · 하는 날 없음 · 마감일/칸이 있으면 날짜 상관없이) + done_since 뒤에 끝낸 할 일
 //   GET  /plans/board/cols                              { cols, tags, updated_at }  (없으면 기본 세 칸)
 //   PUT  /plans/board/cols { cols, tags }               칸 이름 바꾸기 · 더하기 · 지우기(그 칸의 할 일은 '할 일' 칸으로) · 프로젝트 색
 import { fail, json, body, now, DAY_RE } from "./http.js";
 
+// 하는 날 없는 카드 (2026-12-31): plans.period = "B:" (scope 는 'day'). 'D:…' 를 찾는 곳(하루 목록 · 점수 · 위젯 · 캘린더)에는 안 걸려서 보드에만 있어요.
+export const NO_DAY = "B:";
 export const DEFAULT_COLS = [{ id: "todo", name: "할 일" }, { id: "doing", name: "진행 중" }, { id: "done", name: "완료" }];
 export const TAG_COLORS = ["blue", "green", "amber", "rose", "violet", "teal", "orange", "gray"];
 const COL_ID = /^[a-z0-9-]{1,24}$/;
@@ -109,10 +111,10 @@ export function registerBoard(on) {
     if (!Number.isFinite(doneSince) || doneSince < 0) fail(400, "done_since 가 올바르지 않아요.");
     const { results } = await env.DB.prepare(
       `SELECT * FROM plans WHERE user_id = ? AND scope = 'day' AND start IS NULL AND (
-         (done = 0 AND missed = 0 AND (period >= ? OR due IS NOT NULL OR status IS NOT NULL))
+         (done = 0 AND missed = 0 AND (period >= ? OR period = ? OR due IS NOT NULL OR status IS NOT NULL))
          OR (done = 1 AND done_at >= ?)
        ) ORDER BY sort, created_at LIMIT 500`
-    ).bind(user.id, "D:" + since, doneSince).all();
+    ).bind(user.id, "D:" + since, NO_DAY, doneSince).all();
     return json({ plans: results.map(outPlan) });
   });
 
